@@ -25,6 +25,18 @@
   .ed{display:inline-block;min-width:60px;min-height:1.4em;outline:none;border-bottom:1px dashed #bbb}
   .ed:empty:before{content:attr(data-ph);color:#aaa}
   .ed:focus{border-bottom:1px solid #0a8}
+  .ed-block{display:block;min-width:0;min-height:1.4em;border-bottom:1px dashed #bbb;white-space:pre-wrap;outline:none;padding:1px 2px;border-radius:3px;line-height:1.7}
+  .ed-block:empty:before{content:attr(data-ph);color:#aaa}
+  .ed-block:focus{background:#f3fbf7;border-bottom:1px solid #0a8}
+  .sign-inline{display:inline-block;margin-left:6mm}
+  .sign-img-wrap{display:inline-block;vertical-align:middle;line-height:0;margin-left:2mm}
+  .sign-img{height:13mm;max-width:56mm;object-fit:contain;border-bottom:1px solid #222;display:block}
+  .sign-by{font-style:normal;font-size:10.5px;color:#555;margin-left:2mm;vertical-align:middle}
+  .sign-date{display:inline-block;margin-left:6mm}
+  .doc-edits{margin-top:6mm;padding:3mm 4mm;border:1px dashed #9bb;border-radius:8px;background:#f7fbfa;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:12px;color:#334}
+  .doc-edits .de-title{font-weight:700;margin-bottom:1.5mm;color:#155a46}
+  .doc-edits ul{margin:0;padding-left:4.5mm}
+  .doc-edits li{margin:0 0 1mm;line-height:1.55}
   h2{font-size:15.5px;margin:6mm 0 2mm;font-weight:800;letter-spacing:.05em}
   .p-desc{white-space:pre-wrap;text-align:justify;margin:0;text-indent:2em}
   .ref-item{margin:0 0 2.5mm;padding-left:1em;text-indent:-1em}
@@ -57,6 +69,8 @@
     .doc-sign{margin-top:8mm;gap:4mm;font-size:13px}
     .sign-line{width:42%}
     .sign-line.short{width:32%}
+    .sign-img{height:11mm;max-width:42mm}
+    .sign-date{margin-left:2mm}
     .toolbar .tip{flex-basis:100%;order:3}
   }
   @media print{
@@ -66,18 +80,22 @@
     .doc-toast{display:none!important}
     .paper-wrap{width:auto;min-height:0;margin:0;padding:0;box-shadow:none}
     h2{break-after:avoid}
+    .ed,.ed-block{border-bottom-color:transparent!important;background:none!important;padding:0}
+    .ed:empty:before,.ed-block:empty:before{content:''}
+    .doc-edits{display:none}
   }
 </style>
 </head>
 <body>
 <div class="toolbar no-print">
+  <button id="ordSave" class="ghost" type="button" hidden>💾 保存修改</button>
   <button id="ordPrint" class="primary" type="button">🖨 打印 / 另存为 PDF</button>
   <button id="ordShare" class="ghost" type="button">📤 分享到微信</button>
-  <span class="tip">要发 PDF：点「打印 / 另存为 PDF」把「目标打印机」选成「另存为 PDF」，再到微信里发给对方；也可以点「分享到微信」把通知单链接发过去，对方点开也能看、打印或存 PDF。</span>
+  <span class="tip">要发 PDF：点「打印 / 另存为 PDF」把「目标打印机」选成「另存为 PDF」，再到微信里发给对方；也可以点「分享到微信」把通知单链接发过去，对方点开也能看、打印或存 PDF。记录所属人（或管理员）可直接点通知单上带虚线的文字修改，改完点上方「💾 保存修改」写回这条记录（只读分享的人看不到修改痕迹）；打印前记得先保存。</span>
   <button id="ordClose" class="ghost" type="button">关闭</button>
 </div>
 <div id="ordToast" class="doc-toast" hidden></div>
 <div id="ordWrap" class="paper-wrap"><div class="doc-err">正在生成整改通知单…</div></div>
-<script src="/order.js?v=41"></script>
+<script src="/order.js?v=42"></script>
 </body>
 </html>

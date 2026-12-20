@@ -1,4 +1,4 @@
-/* 安巡智检 · 五定整改通知单页 v23：服务端数据 → A4 可打印整改通知单（定责任人/定期限/定措施/定资金/定预案/定验收人） */
+/* 安巡智检 v42 · 五定整改通知单页：服务端数据 → A4 可打印整改通知单（定责任人/定期限/定措施/定资金/定预案/定验收人） */
 (() => {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -8,7 +8,10 @@
 
   const parts = location.pathname.split('/').filter(Boolean);
   const hid = parts[parts.length - 1] || '';
-  const token = new URLSearchParams(location.search).get('t') || '';
+  const token = new URLSearchParams(location.search).get('t') || localStorage.getItem('ax_token') || '';
+  let lastHazard = null;
+  let canEdit = false;
+  let saving = false;
 
   function dateStr(iso) {
     if (!iso) return '';
@@ -32,12 +35,19 @@
   }
 
   function render(h) {
+    lastHazard = h;
     const q = '?t=' + encodeURIComponent(token);
     const o = h.order;
     if (!o) {
       $('#ordWrap').innerHTML = '<div class="doc-err">这条记录还没有下发「五定整改通知单」。<br>请回到安巡智检 → 打开这条隐患 → 点「📋 五定整改通知单」填写生成。</div>';
       return;
     }
+    const ed = (f, v, ph = '点击填写') => canEdit
+      ? `<span class="ed" contenteditable="true" data-f="${f}" data-ph="${esc(ph)}" spellcheck="false">${esc(v == null ? '' : v)}</span>`
+      : (v == null || String(v).trim() === '' ? '—' : esc(v));
+    const edBlock = (f, v, ph = '点击填写') => canEdit
+      ? `<span class="ed ed-block" contenteditable="true" data-f="${f}" data-ph="${esc(ph)}" spellcheck="false">${esc(v == null ? '' : v)}</span>`
+      : (v == null || String(v).trim() === '' ? '—' : esc(v));
     const refs = h.refs || [];
     const refsHtml = refs.length
       ? refs.map((r, i) => `
@@ -76,7 +86,7 @@
       <table class="doc-table">
         <tr>
           <th>被检查单位</th>
-          <td colspan="3"><span class="ed" contenteditable="true" data-ph="（点这里填写被检查单位）">${esc(h.unit || '')}</span></td>
+          <td colspan="3" class="strong">${ed('unit', (h.inspection && h.inspection.unit) || h.unit, '点这里填写被检查单位')}</td>
         </tr>
         <tr>
           <th>检查地点 / 部位</th>
@@ -90,7 +100,7 @@
         </tr>
         <tr>
           <th>检查人</th>
-          <td><span class="ed" contenteditable="true">${esc(h.inspector || h.reporterName || '')}</span></td>
+          <td>${ed('inspector', (h.inspection && h.inspection.inspectors) || h.inspector || h.reporterName, '点这里填写检查人')}</td>
           <th>检查日期</th>
           <td>${esc(dateStr(h.createdAt))}</td>
         </tr>
@@ -103,7 +113,7 @@
       </table>
 
       <h2>一、隐患描述</h2>
-      <p class="p-desc">${esc(h.desc || '—')}</p>
+      <p class="p-desc">${edBlock('desc', h.desc, '点击填写隐患描述')}</p>
 
       <h2>二、违反的法律法规及判定依据</h2>
       ${refsHtml}
@@ -112,23 +122,23 @@
       <table class="order-table">
         <tr>
           <th>定责任人</th>
-          <td class="big"><span class="ed" contenteditable="true" data-ph="（点这里填写）">${esc(o.owner || '')}</span></td>
+          <td class="big">${ed('owner', o.owner, '（点这里填写）')}</td>
           <th>定整改期限</th>
-          <td class="big"><span class="ed" contenteditable="true" data-ph="YYYY-MM-DD">${esc(o.deadline || '')}</span>${dueTag}</td>
+          <td class="big">${ed('deadline', o.deadline, 'YYYY-MM-DD')}${dueTag}</td>
         </tr>
         <tr>
           <th>定整改措施</th>
-          <td colspan="3" class="big">${esc(o.measure || '—')}</td>
+          <td colspan="3" class="big">${edBlock('measure', o.measure, '点击填写整改措施')}</td>
         </tr>
         <tr>
           <th>定整改资金</th>
-          <td><span class="ed" contenteditable="true" data-ph="（点这里填写，可写约数）">${esc(o.fund || '')}</span></td>
+          <td>${ed('fund', o.fund, '（点这里填写，可写约数）')}</td>
           <th>定应急预案</th>
-          <td><span class="ed" contenteditable="true" data-ph="（整改期间的安全措施）">${esc(o.emergency || '')}</span></td>
+          <td>${ed('emergency', o.emergency, '（整改期间的安全措施）')}</td>
         </tr>
         <tr>
           <th>定验收人</th>
-          <td><span class="ed" contenteditable="true" data-ph="（点这里填写）">${esc(o.acceptor || '')}</span></td>
+          <td>${ed('acceptor', o.acceptor, '（点这里填写）')}</td>
           <th>下发人 / 时间</th>
           <td>${esc(o.issuedBy || h.inspector || h.reporterName || '')}　${esc(dateTimeStr(o.issuedAt))}</td>
         </tr>
@@ -141,11 +151,34 @@
       ${photos}
 
       <div class="doc-sign">
-        <div>检查人（签发）：<span class="sign-line"></span>　　日期：<span class="sign-line short"></span></div>
-        <div>被检查单位负责人（签收）：<span class="sign-line"></span>　　日期：<span class="sign-line short"></span></div>
-        <div>验收人：<span class="sign-line"></span>　　销号日期：<span class="sign-line short"></span></div>
+        ${(() => {
+          const signs = h.signs || {};
+          const qq = '?t=' + encodeURIComponent(token);
+          const sig = (role, label) => {
+            const s = signs[role];
+            if (!s || !s.file) return `<span class="sign-line"></span><span class="sign-date">日期：<span class="sign-line short"></span></span>`;
+            const dt = s.at ? esc(dateTimeStr(s.at).slice(0, 10)) : '—';
+            return `<span class="sign-img-wrap"><img class="sign-img" src="/sign/${esc(h.id)}/${role}${qq}" alt="${label}电子签名"></span>${s.name ? `<i class="sign-by">${esc(s.name)}</i>` : ''}<span class="sign-date">日期：${dt}</span>`;
+          };
+          const done = h.status === 'done' && h.doneAt;
+          const doneDate = done ? esc(dateTimeStr(h.doneAt).slice(0, 10)) : '';
+          const accepter = o.acceptor || h.doneBy || '';
+          const acceptHtml = done
+            ? `<b>${esc(accepter || '—')}</b>${h.doneBy && o.acceptor && h.doneBy !== o.acceptor ? `（销号操作：${esc(h.doneBy)}）` : ''}<span class="sign-date">销号日期：${doneDate}</span>`
+            : `<span class="sign-line"></span><span class="sign-date">销号日期：<span class="sign-line short"></span></span>`;
+          return `
+        <div>检查人（签发）：${sig('insp', '检查人')}</div>
+        <div>被检查单位负责人（签收）：${sig('legal', '单位负责人')}</div>
+        <div>验收人：${acceptHtml}</div>`;
+        })()}
       </div>
-      <div class="doc-foot-note">本通知单由「安巡智检」根据现场排查记录生成，引用条文以官方原文为准。</div>`;
+      <div class="doc-foot-note">本通知单由「安巡智检」根据现场排查记录生成，引用条文以官方原文为准。</div>
+      ${(() => {
+        const eds = Array.isArray(h.docEdits) ? h.docEdits : [];
+        if (!eds.length) return '';
+        const items = eds.slice(-10).reverse().map(e => `<li><b>${esc(dateTimeStr(e.at))}</b>　${esc(e.by || '—')}${Array.isArray(e.changes) && e.changes.length ? '：修改了 ' + e.changes.map(c => esc(c.label || c.field)).join('、') : ''}</li>`).join('');
+        return `<div class="doc-edits no-print"><div class="de-title">📝 修改记录（共 ${eds.length} 次，仅屏幕显示，打印不带）</div><ul>${items}</ul></div>`;
+      })()}`;
   }
 
   async function load() {
@@ -155,8 +188,12 @@
       const d = await r.json().catch(() => null);
       if (!r.ok) throw new Error((d && d.error) || '打不开这条记录');
       const h = d.hazard;
+      canEdit = Boolean(d.mine || d.isAdmin);
+      lastHazard = h;
       document.title = `安全隐患整改通知单_${h.code || h.id}`;
       render(h);
+      const sb = $('#ordSave');
+      if (sb) sb.hidden = !(canEdit && h.order);
     } catch (e) {
       $('#ordWrap').innerHTML = `<div class="doc-err">打不开这条记录：${esc(e.message || '请从安巡智检里重新打开')}</div>`;
     }
@@ -170,6 +207,56 @@
     clearTimeout(el._t);
     el._t = setTimeout(() => { el.hidden = true; }, ms);
   }
+  /* —— v42：通知单里的修改写回这条记录（所属人 / 管理员） —— */
+  async function saveOrder() {
+    if (!canEdit || saving || !lastHazard) return;
+    const h = lastHazard;
+    const f = {};
+    document.querySelectorAll('#ordWrap [data-f]').forEach(el => {
+      f[el.getAttribute('data-f')] = el.textContent.replace(/\u00a0/g, ' ').trim();
+    });
+    if (!f.owner) { toast('请填写整改责任人（定责任人）'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.deadline || '')) { toast('整改期限格式应为 YYYY-MM-DD，如 2026-12-23'); return; }
+    if (!f.measure) { toast('请填写整改措施（定措施）'); return; }
+    const btn = $('#ordSave');
+    saving = true;
+    if (btn) { btn.disabled = true; btn.textContent = '正在保存…'; }
+    try {
+      const r1 = await fetch(`/api/hazards/${encodeURIComponent(hid)}?t=${encodeURIComponent(token)}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          unit: f.unit, inspector: f.inspector, desc: f.desc,
+          inspection: { ...(h.inspection || {}), unit: f.unit, inspectors: f.inspector },
+        }),
+      });
+      const d1 = await r1.json().catch(() => null);
+      if (!r1.ok) throw new Error((d1 && d1.error) || '保存失败');
+      const r2 = await fetch(`/api/hazards/${encodeURIComponent(hid)}/order?t=${encodeURIComponent(token)}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ owner: f.owner, deadline: f.deadline, measure: f.measure, fund: f.fund, emergency: f.emergency, acceptor: f.acceptor }),
+      });
+      const d2 = await r2.json().catch(() => null);
+      if (!r2.ok) throw new Error((d2 && d2.error) || '保存失败');
+      toast('通知单修改已保存，已写回这条记录');
+      await load();
+    } catch (e) {
+      toast('保存失败：' + ((e && e.message) || '请稍后重试'));
+    } finally {
+      saving = false;
+      if (btn) { btn.disabled = false; btn.textContent = '💾 保存修改'; }
+    }
+  }
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' && ev.target && ev.target.classList && ev.target.classList.contains('ed') && !ev.target.classList.contains('ed-block')) ev.preventDefault();
+  });
+  document.addEventListener('paste', ev => {
+    const el = ev.target && ev.target.closest ? ev.target.closest('.ed') : null;
+    if (!el) return;
+    ev.preventDefault();
+    const txt = String((ev.clipboardData || window.clipboardData).getData('text') || '');
+    document.execCommand('insertText', false, el.classList.contains('ed-block') ? txt.replace(/\r/g, '') : txt.replace(/\s+/g, ' '));
+  });
+  $('#ordSave').onclick = () => saveOrder();
   $('#ordPrint').onclick = () => window.print();
   $('#ordClose').onclick = () => { try { window.close(); } catch { /* 忽略 */ } };
   $('#ordShare').onclick = async () => {

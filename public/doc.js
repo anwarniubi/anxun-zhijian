@@ -1,4 +1,4 @@
-/* 安巡智检 v41 · 检查记录表页：服务端数据 → A4 专业《安全生产执法检查记录表》（打印 / 另存为 PDF）
+/* 安巡智检 v42 · 检查记录表页：服务端数据 → A4 专业《安全生产执法检查记录表》（打印 / 另存为 PDF）
    内容：被检查单位信息（单位/行业/地址/日期/时间/地点）→ 负责人（法定代表人、现场负责人）→ 检查人员 →
    检查发现的问题 → 现场照片（带问题圈注与问题文字）→ 违反的法律法规条款（条号直达原文、罚则=罚款项标红、来源出处）→ 整改要求 → 签字。 */
 (() => {
@@ -122,7 +122,8 @@
       <table class="doc-table doc-cl">
         <tr><th>序号</th><th>行业检查表 · 对照检查事项</th><th>检查结果</th><th>对应法条</th></tr>
         ${clItems.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.t)}</td><td class="strong">${it.done ? '已核查' : '未核查'}</td><td>${it.ref ? `<a class="law-a" href="${esc(lawLink(it.ref, it.art))}" target="_blank" rel="noopener">${it.art ? esc(it.art) : '查看条文'} ›</a>` : '—'}</td></tr>`).join('')}
-      </table>` : '';
+      </table>` : `<h2>三、一业一单对照检查情况（${esc(insp.industry || h.industry || '—')}）</h2>
+      <p class="doc-note">本条记录未使用行业检查表（一业一单）逐项对照，检查事项见第四部分「检查发现的问题」。</p>`;
 
     const checkDate = insp.checkDate || dateStr(h.createdAt);
     const checkTime = insp.checkTime || dateTimeStr(h.createdAt).slice(-5);
@@ -167,7 +168,7 @@
       ${lawHtml}
       <p class="doc-note">以上条文均取自安巡智检法律库并经条号核验，点条号可在手机上直接打开原文；最终以官方发布文本为准。</p>
 
-      <h2>${rectify ? '整改要求' : '七、整改要求'}</h2>
+      <h2>七、整改要求</h2>
       <p class="p-desc">${canEdit ? (edBlock('advice', adviceBase, '点击填写整改要求') + (orderSuffix ? `<span class="doc-note">　${esc(orderSuffix)}</span>` : '')) : esc(req)}</p>
 
       ${rectify}
@@ -188,7 +189,13 @@
         <div>被检查单位负责人（签字）：${sig('legal', '单位负责人')}</div>
       </div>`;
       })()}
-      <div class="doc-foot-note">本记录表由「安巡智检」根据现场执法检查记录生成 · 编号 ${esc(h.code || '—')}</div>`;
+      <div class="doc-foot-note">本记录表由「安巡智检」根据现场执法检查记录生成 · 编号 ${esc(h.code || '—')}</div>
+      ${(() => {
+        const eds = Array.isArray(h.docEdits) ? h.docEdits : [];
+        if (!eds.length) return '';
+        const items = eds.slice(-10).reverse().map(e => `<li><b>${esc(dateTimeStr(e.at))}</b>　${esc(e.by || '—')}${Array.isArray(e.changes) && e.changes.length ? '：修改了 ' + e.changes.map(c => esc(c.label || c.field)).join('、') : ''}</li>`).join('');
+        return `<div class="doc-edits no-print"><div class="de-title">📝 文书修改记录（共 ${eds.length} 次，仅屏幕显示，打印不带）</div><ul>${items}</ul></div>`;
+      })()}`;
 
     const probAdd = $('#probAdd');
     if (probAdd) probAdd.onclick = () => {
@@ -246,15 +253,19 @@
     L.push('检查人员：' + (insp.inspectors || h.inspector || '—'));
     L.push('隐患类型：' + (h.type || '—') + '　隐患等级：' + (h.level || '一般'));
     const cl = Array.isArray(insp.checklist) ? insp.checklist.filter(x => x && x.t) : [];
+    L.push('');
     if (cl.length) {
-      L.push('');
       L.push(`三、一业一单对照检查（${insp.industry || '—'}，共 ${cl.length} 项，已查 ${cl.filter(x => x.done).length} 项）`);
       cl.forEach((it, i) => L.push(`${i + 1}. [${it.done ? '已核查' : '未核查'}] ${it.t}${it.art ? '（' + it.art + '）' : ''}`));
+    } else {
+      L.push('三、一业一单对照检查：本条记录未使用行业检查表（一业一单）逐项对照');
     }
     L.push('');
     L.push('四、检查发现的问题');
     const ps = (h.problems || []).map(p => p.name).filter(Boolean);
     if (ps.length) ps.forEach((p, i) => L.push(`${i + 1}. ${p}`)); else L.push(h.desc || '—');
+    L.push('');
+    L.push(`五、现场取证照片：共 ${(h.images || []).length} 张（照片见原文页面，可点「打印 / 另存为 PDF」导出带图版本）`);
     L.push('');
     L.push('六、违反的法律法规及处理依据');
     if (cites.length) {
@@ -273,8 +284,6 @@
     L.push('');
     L.push('七、整改要求');
     L.push(h.advice || '请按上述隐患描述及法律法规要求，立即组织整改；整改完成后提交整改说明和整改后照片。');
-    L.push('');
-    L.push(`五、现场取证照片：共 ${(h.images || []).length} 张（照片见原文页面，可点「打印 / 另存为 PDF」导出带图版本）`);
     if (h.rectify) {
       const r = h.rectify;
       L.push('');

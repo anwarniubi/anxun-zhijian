@@ -293,6 +293,42 @@ function normMarks(list) {
     return { name: String((p && p.name) || '').trim().slice(0, 40), img: Math.max(0, Math.min(8, Number(p && p.img) || 0)), box, manual: Boolean(p && p.manual) };
   }).filter(p => p.name);
 }
+/* ---- v42：执法文书 / 五定整改通知单字段修改留痕（谁在什么时候改了哪些字段） ---- */
+const DOC_FIELD_LABELS = {
+  unit: '被检查单位名称', industry: '行业/领域', address: '企业地址',
+  checkDate: '检查日期', checkTime: '检查时间', place: '检查地点',
+  legalName: '法定代表人', legalJob: '法定代表人职务', legalPhone: '法定代表人电话',
+  siteName: '现场负责人', siteJob: '现场负责人职务', sitePhone: '现场负责人电话',
+  inspectors: '检查人员', desc: '隐患描述', advice: '整改要求', problems: '问题点',
+  orderOwner: '整改责任人（通知单）', orderDeadline: '整改期限（通知单）', orderMeasure: '整改措施（通知单）',
+  orderFund: '整改资金（通知单）', orderEmergency: '应急预案（通知单）', orderAcceptor: '验收人（通知单）',
+};
+function docFieldSnap(h) {
+  const i = (h && h.inspection) || {};
+  const o = (h && h.order) || {};
+  const s = v => String(v == null ? '' : v).trim();
+  return {
+    unit: s(i.unit || h.unit), industry: s(i.industry || h.industry), address: s(i.address),
+    checkDate: s(i.checkDate), checkTime: s(i.checkTime), place: s(i.place || h.location),
+    legalName: s(i.legalName), legalJob: s(i.legalJob), legalPhone: s(i.legalPhone),
+    siteName: s(i.siteName), siteJob: s(i.siteJob), sitePhone: s(i.sitePhone),
+    inspectors: s(i.inspectors || h.inspector || h.reporterName),
+    desc: s(h.desc), advice: s(h.advice),
+    problems: (Array.isArray(h.problems) ? h.problems.map(p => (p && p.name) || '').filter(Boolean).join('；') : ''),
+    orderOwner: s(o.owner), orderDeadline: s(o.deadline), orderMeasure: s(o.measure),
+    orderFund: s(o.fund), orderEmergency: s(o.emergency), orderAcceptor: s(o.acceptor),
+  };
+}
+function docFieldChanges(before, after) {
+  const out = [];
+  Object.keys(DOC_FIELD_LABELS).forEach(k => { if (before[k] !== after[k]) out.push({ field: k, label: DOC_FIELD_LABELS[k] }); });
+  return out.slice(0, 20);
+}
+function pushDocEdit(h, me, changes) {
+  if (!Array.isArray(h.docEdits)) h.docEdits = [];
+  h.docEdits.push({ at: nowISO(), by: (me && me.nickname) || '', changes });
+  if (h.docEdits.length > 30) h.docEdits = h.docEdits.slice(-30);
+}
 function matchRefs(basis, refIds, type) {
   const picked = [];
   if (Array.isArray(refIds)) {
@@ -1508,7 +1544,7 @@ async function handle(req, res) {
         ? DS_VISION
         : [AI_KEY ? AI_VISION : '', DS_KEY ? DS_VISION : ''].filter(Boolean).join(' + ') + '（双重识别）';
     return json(res, 200, {
-      ok: true, name: 'anxun-cloud', version: '41.0',
+      ok: true, name: 'anxun-cloud', version: '42.0',
       users: DB.users.length, hazards: DB.hazards.length,
       ai: Boolean(AI_KEY || DS_KEY), model: modelLabel || AI_VISION,
       visionMode: VISION_MODE, zhipuModel: AI_VISION, deepseekModel: DS_VISION,
@@ -2050,6 +2086,7 @@ async function handle(req, res) {
     if (!h) return json(res, 404, { error: '记录不存在' });
     if (h.userId !== me.id && me.role !== 'admin') return json(res, 403, { error: '只能编辑自己的记录' });
     const b = await readBody(req);
+    const docBefore = docFieldSnap(h);
     if (typeof b.location === 'string') h.location = b.location.slice(0, 60);
     if (typeof b.desc === 'string') h.desc = b.desc.slice(0, 600);
     if (typeof b.aiHint === 'string') h.aiHint = b.aiHint.trim().slice(0, 120);
@@ -2077,6 +2114,8 @@ async function handle(req, res) {
     if (typeof b.suspectVerdict === 'string' && ['confirmed', 'cleared', ''].includes(b.suspectVerdict)) {
       if (h.violation || b.suspectVerdict) h.violation = { verdict: b.suspectVerdict, note: (h.violation && h.violation.note) || '', at: nowISO() };
     }
+    const docChg = docFieldChanges(docBefore, docFieldSnap(h));
+    if (docChg.length) pushDocEdit(h, me, docChg);
     h.updatedAt = nowISO();
     saveNow();
     return json(res, 200, { ok: true, hazard: pubHazard(h) });
@@ -2134,6 +2173,7 @@ async function handle(req, res) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(order.deadline)) return json(res, 400, { error: '整改期限格式应为 YYYY-MM-DD' });
     if (!order.measure) return json(res, 400, { error: '请填写整改措施（定措施）' });
     const prev = h.order || {};
+    const docBefore = docFieldSnap(h);
     h.order = {
       ...order,
       issuedAt: prev.issuedAt || nowISO(),
@@ -2141,6 +2181,8 @@ async function handle(req, res) {
       updatedAt: nowISO(),
     };
     if (!h.rectifyOwner) h.rectifyOwner = order.owner;   // 台账责任人空着时顺手同步，避免两处不一致
+    const docChg = docFieldChanges(docBefore, docFieldSnap(h));
+    if (docChg.length) pushDocEdit(h, me, docChg);
     h.updatedAt = nowISO();
     saveNow();
     return json(res, 200, { ok: true, order: h.order, hazard: pubHazard(h) });
