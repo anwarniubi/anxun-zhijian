@@ -1519,7 +1519,7 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
         method: 'POST',
         body: {
           images: state.shots.map(s => s.ai),
-          hint: [WS_CHECK() && state.insp ? [state.insp.unit, state.insp.industry, state.insp.place].filter(Boolean).join(' ') : '', $('#descInput').value.trim()].filter(Boolean).join(' '),
+          hint: [WS_CHECK() && state.insp ? [state.insp.unit, state.insp.industry, state.insp.place].filter(Boolean).join(' ') : '', (($('#sceneInput') && $('#sceneInput').value.trim()) ? '现场情况：' + $('#sceneInput').value.trim() : ''), $('#descInput').value.trim()].filter(Boolean).join(' '),
           focuses,
         },
       });
@@ -1628,6 +1628,7 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
           cites: state.cites || [],
           marks: state.marks.problems.filter(p => p.ok !== false).map(p => ({ name: p.name, img: p.img || 0, box: p.box || null, manual: !!p.manual })),
           desc,
+          aiHint: ($('#sceneInput') && $('#sceneInput').value.trim()) || '',
           type: $('#typeInput').value,
           level: state.level,
           advice: $('#adviceInput').value.trim(),
@@ -1650,6 +1651,7 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
       state.cites = [];
       state.aiAdvice = '';
       $('#descInput').value = '';
+      if ($('#sceneInput')) $('#sceneInput').value = '';
       $('#adviceInput').value = '';
       $('#basisInput').value = '';
       if ($('#ownerInput')) $('#ownerInput').value = '';
@@ -1958,6 +1960,91 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
     return { txt, cls, comment: r.comment || '' };
   }
 
+  /* ---------- v40：手写签名裁边（去掉大片透明空白） + 签字板 ---------- */
+  function cropSignature(canvas) {
+    const w = canvas.width, hh = canvas.height;
+    const data = canvas.getContext('2d').getImageData(0, 0, w, hh).data;
+    let minX = w, minY = hh, maxX = -1, maxY = -1;
+    for (let y = 0; y < hh; y++) {
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] > 20) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return null;
+    const pad = 10;
+    minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+    maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(hh - 1, maxY + pad);
+    const cw = maxX - minX + 1, ch = maxY - minY + 1;
+    if (cw < 24 || ch < 10) return null;
+    const out = document.createElement('canvas');
+    out.width = cw; out.height = ch;
+    out.getContext('2d').drawImage(canvas, minX, minY, cw, ch, 0, 0, cw, ch);
+    return { dataUrl: out.toDataURL('image/png'), w: cw, h: ch };
+  }
+
+  function initSignPad(h, signDefs, signs) {
+    const sc = $('#signCanvas');
+    if (!sc) return;
+    const insp = h.inspection || {};
+    const ctx = sc.getContext('2d');
+    let drawing = false, ink = false, last = null;
+    const showPh = () => { const ph = $('#signPh'); if (ph) ph.hidden = ink; };
+    const posOf = ev => { const r = sc.getBoundingClientRect(); return { x: (ev.clientX - r.left) * sc.width / r.width, y: (ev.clientY - r.top) * sc.height / r.height }; };
+    const clearPad = () => { ctx.clearRect(0, 0, sc.width, sc.height); ink = false; showPh(); };
+    const roleSel = $('#signRole'), nameIn = $('#signName');
+    const fillName = () => {
+      const who = roleSel.value === 'insp' ? (insp.inspectors || h.inspector || h.reporterName || '')
+        : roleSel.value === 'site' ? (insp.siteName || '') : (insp.legalName || '');
+      nameIn.value = who;
+    };
+    sc.addEventListener('pointerdown', ev => {
+      ev.preventDefault();
+      try { sc.setPointerCapture(ev.pointerId); } catch { /* 忽略 */ }
+      drawing = true; ink = true; showPh();
+      const p = posOf(ev); last = p;
+      ctx.strokeStyle = '#101c2c'; ctx.fillStyle = '#101c2c'; ctx.lineWidth = 3.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); ctx.fill();
+    });
+    sc.addEventListener('pointermove', ev => {
+      if (!drawing) return;
+      ev.preventDefault();
+      const p = posOf(ev);
+      ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p;
+    });
+    const end = ev => { if (!drawing) return; drawing = false; try { sc.releasePointerCapture(ev.pointerId); } catch { /* 忽略 */ } };
+    sc.addEventListener('pointerup', end);
+    sc.addEventListener('pointercancel', end);
+    $('#signClear').onclick = clearPad;
+    roleSel.onchange = () => { fillName(); clearPad(); };
+    const firstOpen = ['insp', 'site', 'legal'].find(k => !(signs[k] && signs[k].file)) || 'insp';
+    roleSel.value = firstOpen;
+    fillName();
+    clearPad();
+    const btn = $('#signSave');
+    btn.onclick = async () => {
+      if (!ink) { toast('先在上面的框里手写签名'); return; }
+      const role = roleSel.value;
+      const roleDef = signDefs.find(x => x.k === role) || signDefs[0];
+      const name = nameIn.value.trim();
+      if (!name) { toast('请填写签字人姓名'); nameIn.focus(); return; }
+      const out = cropSignature(sc);
+      if (!out) { toast('签名写得太小，清除后写大一点再保存'); return; }
+      btn.disabled = true; btn.textContent = '保存中…';
+      try {
+        await api(`/api/hazards/${h.id}/sign`, { method: 'POST', body: { role, name, image: out.dataUrl, w: out.w, h: out.h } });
+        toast(`已保存「${roleDef.label}」电子签名，并写入检查记录表`);
+        refreshHazards().catch(() => {});
+        openDetail(h.id);
+      } catch (e) {
+        btn.disabled = false; btn.textContent = '保存签名';
+        toast('保存签名失败：' + e.message);
+      }
+    };
+  }
+
   function renderDetail(h, mine, canRectify) {
     const isAdmin = Boolean(state.me && state.me.role === 'admin');
     const showDoc = isAdmin || curSector() === 'gov';   // v35：执法文书只给政府执法部门（创始人照旧）
@@ -2062,6 +2149,41 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
           <button class="primary full" id="dOrderOpen" type="button">打开 / 打印整改通知单 ›</button>
         </div>`;
     }
+    const signDefs = [
+      { k: 'insp', label: '检查人员', who: (insp && insp.inspectors) || h.inspector || h.reporterName || '' },
+      { k: 'site', label: '被检查单位现场负责人', who: (insp && insp.siteName) || '' },
+      { k: 'legal', label: '被检查单位负责人', who: (insp && insp.legalName) || '' },
+    ];
+    const signs = (h.signs && typeof h.signs === 'object') ? h.signs : {};
+    const signedN = signDefs.filter(sd => signs[sd.k] && signs[sd.k].file).length;
+    const signImgs = signDefs.map(sd => {
+      const s = signs[sd.k];
+      if (!s || !s.file) return `<div class="sign-slot"><span class="sign-who">${sd.label}${sd.who ? ' · ' + esc(sd.who) : ''}</span><i class="sign-miss">未签字</i></div>`;
+      return `<div class="sign-slot sign-done"><span class="sign-who">${sd.label}${s.name ? ' · ' + esc(s.name) : (sd.who ? ' · ' + esc(sd.who) : '')}</span><img class="sign-img" src="/sign/${h.id}/${sd.k}?t=${encodeURIComponent(state.token)}" alt="${sd.label}电子签名"><i class="sign-time">已签 · ${esc(fmt(s.at))}</i></div>`;
+    }).join('');
+    const signHtml = `
+      <details class="sign-box"${signedN ? ' open' : ''}>
+        <summary>✍ 现场电子签字确认 · ${signedN ? '已签 ' + signedN + ' / 3 人' : '尚未签字'}</summary>
+        <p class="muted small">现场三方核对记录内容后，在下方框里手写签字；签完自动写入《安全生产执法检查记录表》的签字栏，打印或另存 PDF 时一并带上。</p>
+        <div class="sign-grid">${signImgs}</div>
+        ${(mine || isAdmin) ? `
+        <div class="sign-pad">
+          <div class="row-2">
+            <label class="field"><span>签字身份</span><select id="signRole" class="input">
+              <option value="insp">检查人员</option>
+              <option value="site">被检查单位现场负责人</option>
+              <option value="legal">被检查单位负责人</option>
+            </select></label>
+            <label class="field"><span>签字人姓名 <em>（自动带出，可改）</em></span><input id="signName" class="input" maxlength="30" placeholder="签字人姓名"></label>
+          </div>
+          <div class="sign-canvas-wrap"><canvas id="signCanvas" width="640" height="220"></canvas><span id="signPh" class="sign-ph">请在这里用手指或鼠标手写签名</span></div>
+          <div class="sign-btns">
+            <button type="button" class="ghost" id="signClear">清除重写</button>
+            <button type="button" class="primary" id="signSave">保存签名</button>
+          </div>
+          <p class="muted small" style="margin:6px 0 0">同一身份重新签会覆盖上一次；企业负责人不在现场时，可先签检查人员和现场负责人。</p>
+        </div>` : `<p class="muted small">电子签字由记录所属人或管理员现场收集。</p>`}
+      </details>`;
     let reviewHtml = '';
     if (isAdmin && h.status === 'reviewing') {
       reviewHtml = `
@@ -2112,6 +2234,7 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
       <div class="detail-block">
         <div class="detail-row"><span>隐患描述</span><b>${esc(h.desc || '—')}</b></div>
         <div class="detail-row"><span>类型</span><b>${esc(h.type || '—')}</b></div>
+        ${h.aiHint ? `<div class="detail-row"><span>AI 现场提示</span><b>${esc(h.aiHint)}</b></div>` : ''}
         <div class="detail-row"><span>整改建议</span><b>${esc(h.advice || '—')}</b></div>
         <div class="detail-row"><span>判定依据</span><b>${basisCell}</b></div>
         <div class="detail-row"><span>整改责任人</span><b>${esc(h.rectifyOwner || '—')}</b></div>
@@ -2125,6 +2248,7 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
       ${hCitesHtml}
       ${rectifyHtml}
       ${orderHtml}
+      ${signHtml}
       ${reviewHtml}
       <div id="detailAIBox" class="reai-box" hidden></div>
       <div class="detail-actions">${actions.join('')}</div>`;
@@ -2168,6 +2292,7 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
     if (dOrder) dOrder.onclick = () => openOrderSheet(h);
     const dOrderOpen = $('#dOrderOpen');
     if (dOrderOpen) dOrderOpen.onclick = () => openOrderPage(h);
+    initSignPad(h, signDefs, signs);
     const dRect = $('#dRectify');
     if (dRect) dRect.onclick = () => openRectifySheet(h);
     const dToggle = $('#dToggle');

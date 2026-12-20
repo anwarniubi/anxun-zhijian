@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="安巡智检">
-<link rel="stylesheet" href="/style.css?v=39">
+<link rel="stylesheet" href="/style.css?v=40">
 </head>
 <body>
 
@@ -212,6 +212,15 @@
 
       <div id="markPanel" class="mark-panel" hidden></div>
 
+      <!-- v40：现场情况补充（并入 AI 识别 hint，让大模型有指代可依、少误报） -->
+      <div class="card" id="sceneCard">
+        <div class="card-head">
+          <h3>现场情况补充 <span class="muted small" style="font-weight:400">（选填，AI 识别更准）</span></h3>
+        </div>
+        <textarea id="sceneInput" class="input area" maxlength="120" rows="2" placeholder="一句话说清「这是哪里、有什么」：如 制丝车间通往原料库的应急通道，通道里停着一台锂电池清洁车"></textarea>
+        <p class="muted small" style="margin:6px 0 0">写清部位和物件，AI 就有指代可依，少误报、少漏报；会随这条记录一起保存。</p>
+      </div>
+
       <div class="card" id="audioCard">
         <div class="card-head">
           <h3>录音备注 <span class="muted small" style="font-weight:400">（选填）</span></h3>
@@ -401,7 +410,7 @@
       <button id="switchWsBtn" class="ghost big full" type="button" style="margin-bottom:9px">切换界面（执法检查端 / 企业自查端）</button>
       <button id="switchBtn" class="ghost big full" type="button" style="margin-bottom:9px">切换账户</button>
       <button id="logoutBtn2" class="ghost big full" type="button">退出登录</button>
-      <p class="foot-tip">安巡智检 · v39.0 云端版 · 一业一单 · 一企一档 · 双重识别</p>
+      <p class="foot-tip">安巡智检 · v40.0 云端版 · 现场电子签字 · 一业一单 · 双重识别</p>
     </section>
 
     <!-- 管理后台（仅创始人账户可见） -->
@@ -532,6 +541,6 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="/app.js?v=39"></script>
+<script src="/app.js?v=40"></script>
 </body>
 </html>

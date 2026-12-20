@@ -1283,7 +1283,7 @@ async function handle(req, res) {
   const method = req.method;
 
   // 静态
-  if (method === 'GET' && !p.startsWith('/api/') && !p.startsWith('/img/') && !p.startsWith('/img-link/') && !p.startsWith('/audio/')) {
+  if (method === 'GET' && !p.startsWith('/api/') && !p.startsWith('/img/') && !p.startsWith('/img-link/') && !p.startsWith('/sign/') && !p.startsWith('/audio/')) {
     let rel = p === '/' ? '/index.html' : p;
     if (/^\/s\/[\w]+$/.test(p)) rel = '/share.html';
     if (/^\/doc\/[\w]+$/.test(p)) rel = '/doc.html';
@@ -1508,7 +1508,7 @@ async function handle(req, res) {
         ? DS_VISION
         : [AI_KEY ? AI_VISION : '', DS_KEY ? DS_VISION : ''].filter(Boolean).join(' + ') + '（双重识别）';
     return json(res, 200, {
-      ok: true, name: 'anxun-cloud', version: '39.0',
+      ok: true, name: 'anxun-cloud', version: '40.0',
       users: DB.users.length, hazards: DB.hazards.length,
       ai: Boolean(AI_KEY || DS_KEY), model: modelLabel || AI_VISION,
       visionMode: VISION_MODE, zhipuModel: AI_VISION, deepseekModel: DS_VISION,
@@ -1593,7 +1593,7 @@ async function handle(req, res) {
   /* ---- 以下都要登录 ---- */
   const me = authUser(req, url);
   if (p.startsWith('/api/') && !me) return json(res, 401, { error: '请先登录' });
-  if ((p.startsWith('/img/') || p.startsWith('/audio/')) && !me) return text(res, 401, '请先登录');
+  if ((p.startsWith('/img/') || p.startsWith('/audio/') || p.startsWith('/sign/')) && !me) return text(res, 401, '请先登录');
 
   if (p === '/api/refs' && method === 'GET') {
     return json(res, 200, { refs: REFS.map(pubLaw), cats: LAW_CATS });
@@ -1978,6 +1978,7 @@ async function handle(req, res) {
       createdAt: nowISO(),
       location: String(insp.place || b.location || '').slice(0, 60),
       desc: String(b.desc || '').slice(0, 600),
+      aiHint: String(b.aiHint || '').trim().slice(0, 120),
       type: String(b.type || '其他').slice(0, 20),
       level: LEVELS.includes(b.level) ? b.level : '一般',
       advice: String(b.advice || '').slice(0, 400),
@@ -2051,6 +2052,7 @@ async function handle(req, res) {
     const b = await readBody(req);
     if (typeof b.location === 'string') h.location = b.location.slice(0, 60);
     if (typeof b.desc === 'string') h.desc = b.desc.slice(0, 600);
+    if (typeof b.aiHint === 'string') h.aiHint = b.aiHint.trim().slice(0, 120);
     if (typeof b.type === 'string' && b.type.trim()) h.type = b.type.slice(0, 20);
     if (LEVELS.includes(b.level)) h.level = b.level;
     if (typeof b.advice === 'string') h.advice = b.advice.slice(0, 400);
@@ -2075,6 +2077,37 @@ async function handle(req, res) {
     h.updatedAt = nowISO();
     saveNow();
     return json(res, 200, { ok: true, hazard: pubHazard(h) });
+  }
+
+  /* ---- v40：现场电子签字（insp 检查人员 / site 现场负责人 / legal 单位负责人） ---- */
+  const mSign = p.match(/^\/api\/hazards\/([\w]+)\/sign$/);
+  if (mSign && method === 'POST') {
+    const h = DB.hazards.find(x => x.id === mSign[1]);
+    if (!h) return json(res, 404, { error: '记录不存在' });
+    if (h.userId !== me.id && me.role !== 'admin') return json(res, 403, { error: '只能给自己的记录收集签字' });
+    const b = await readBody(req, 4 * 1024 * 1024);
+    const role = String(b.role || '');
+    if (!['insp', 'site', 'legal'].includes(role)) return json(res, 400, { error: '签字身份不正确' });
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=\s]+)$/.exec(String(b.image || ''));
+    if (!m) return json(res, 400, { error: '签名图片格式不对（需 PNG）' });
+    const buf = Buffer.from(m[1].replace(/\s+/g, ''), 'base64');
+    if (!buf.length || buf.length > 400 * 1024) return json(res, 400, { error: '签名图片超过 400KB，请清除后写小一点' });
+    if (!(buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47)) return json(res, 400, { error: '签名图片不是有效的 PNG' });
+    const dir = path.join(UPLOADS, h.userId);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = `${h.id}_sign_${role}.png`;
+    fs.writeFileSync(path.join(dir, file), buf);
+    if (!h.signs || typeof h.signs !== 'object') h.signs = {};
+    h.signs[role] = {
+      file, at: nowISO(), by: me.nickname,
+      name: String(b.name || '').trim().slice(0, 30),
+      w: Math.max(0, Math.round(Number(b.w) || 0)),
+      h: Math.max(0, Math.round(Number(b.h) || 0)),
+      size: buf.length,
+    };
+    h.updatedAt = nowISO();
+    saveNow();
+    return json(res, 200, { ok: true, signs: h.signs, hazard: pubHazard(h) });
   }
 
   /* ---- 五定整改通知单（本人或管理员）：定责任人 / 定整改期限 / 定整改措施 / 定整改资金 / 定应急预案 / 定验收人 ---- */
@@ -2184,6 +2217,9 @@ async function handle(req, res) {
     (h.audios || []).forEach(a => {
       try { fs.unlinkSync(path.join(UPLOADS, me.id, a.file)); } catch { /* 忽略 */ }
     });
+    if (h.signs && typeof h.signs === 'object') Object.values(h.signs).forEach(sg => {
+      if (sg && sg.file) { try { fs.unlinkSync(path.join(UPLOADS, me.id, sg.file)); } catch { /* 忽略 */ } }
+    });
     DB.hazards.splice(idx, 1);
     saveNow();
     return json(res, 200, { ok: true });
@@ -2206,6 +2242,26 @@ async function handle(req, res) {
       'Content-Type': mime,
       'Content-Length': stat.size,
       'Cache-Control': 'private, max-age=86400',
+    });
+    return fs.createReadStream(f).pipe(res);
+  }
+
+  /* ---- v40：电子签字图片（鉴权，与 /img/ 同权限） ---- */
+  const mSignImg = p.match(/^\/sign\/([\w]+)\/(insp|site|legal)$/);
+  if (mSignImg && method === 'GET') {
+    const h = DB.hazards.find(x => x.id === mSignImg[1]);
+    if (!h) return text(res, 404, '无此签名');
+    const ok = h.userId === me.id || me.role === 'admin' || DB.shares.some(s => s.toUserId === me.id && !s.deletedByRecipient && s.hazardIds.includes(h.id));
+    if (!ok) return text(res, 403, '无权查看');
+    const sg = h.signs && h.signs[mSignImg[2]];
+    if (!sg || !sg.file) return text(res, 404, '还没有签字');
+    const f = path.join(UPLOADS, h.userId, sg.file);
+    if (!fs.existsSync(f)) return text(res, 404, '签名文件丢失');
+    const stat = fs.statSync(f);
+    res.writeHead(200, {
+      'Content-Type': 'image/png',
+      'Content-Length': stat.size,
+      'Cache-Control': 'private, max-age=60',
     });
     return fs.createReadStream(f).pipe(res);
   }

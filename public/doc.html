@@ -56,6 +56,7 @@
     .doc-sign{margin-top:8mm;gap:4mm;font-size:13px}
     .sign-line{width:42%}
     .sign-line.short{width:32%}
+    .sign-img{height:11mm;max-width:42mm}
     .toolbar .tip{flex-basis:100%;order:3}
   }
   .strong{font-weight:700}
@@ -67,6 +68,9 @@
   .dh-mk{position:absolute;border:2.5px solid #e23b2e;border-radius:5px;box-sizing:border-box}
   .dh-mk span{position:absolute;top:-9px;left:-2px;background:#e23b2e;color:#fff;font-size:10px;font-weight:700;padding:0 4px;border-radius:4px;white-space:nowrap;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
   .sign-inline{display:inline-block;margin-left:6mm}
+  .sign-img-wrap{display:inline-block;vertical-align:middle;line-height:0;margin-left:2mm}
+  .sign-img{height:13mm;max-width:56mm;object-fit:contain;border-bottom:1px solid #222;display:block}
+  .sign-by{font-style:normal;font-size:10.5px;color:#555;margin-left:2mm;vertical-align:middle}
   /* v39 一业一单对照检查表：固定列宽，条号列不折行 */
   .doc-table.doc-cl th,.doc-table.doc-cl td{width:auto;padding:5px 6px}
   .doc-table.doc-cl th:nth-child(1),.doc-table.doc-cl td:nth-child(1){width:10mm;text-align:center;white-space:nowrap}
@@ -102,6 +106,6 @@
 </div>
 <div id="docToast" class="doc-toast" hidden></div>
 <div id="docWrap" class="paper-wrap"><div class="doc-err">正在生成文书…</div></div>
-<script src="/doc.js?v=39"></script>
+<script src="/doc.js?v=40"></script>
 </body>
 </html>

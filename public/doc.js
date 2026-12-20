@@ -1,4 +1,4 @@
-/* 安巡智检 v37 · 检查记录表页：服务端数据 → A4 专业《安全生产执法检查记录表》（打印 / 另存为 PDF）
+/* 安巡智检 v40 · 检查记录表页：服务端数据 → A4 专业《安全生产执法检查记录表》（打印 / 另存为 PDF）
    内容：被检查单位信息（单位/行业/地址/日期/时间/地点）→ 负责人（法定代表人、现场负责人）→ 检查人员 →
    检查发现的问题 → 现场照片（带问题圈注与问题文字）→ 违反的法律法规条款（条号直达原文、罚则=罚款项标红、来源出处）→ 整改要求 → 签字。 */
 (() => {
@@ -161,11 +161,22 @@
 
       ${rectify}
 
+      ${(() => {
+        const signs = h.signs || {};
+        const sig = (role, label) => {
+          const s = signs[role];
+          if (!s || !s.file) return `<span class="sign-line"></span><span class="sign-inline">日期：<span class="sign-line short"></span></span>`;
+          const dt = s.at ? esc(dateTimeStr(s.at).slice(0, 10)) : '—';
+          const by = s.name ? `<i class="sign-by">${esc(s.name)}</i>` : '';
+          return `<span class="sign-img-wrap"><img class="sign-img" src="/sign/${h.id}/${role}${q}" alt="${label}电子签名"></span>${by}<span class="sign-inline">日期：${dt}</span>`;
+        };
+        return `
       <div class="doc-sign">
-        <div>检查人员（签字）：<span class="sign-line"></span><span class="sign-inline">日期：<span class="sign-line short"></span></span></div>
-        <div>被检查单位现场负责人（签字）：<span class="sign-line"></span><span class="sign-inline">日期：<span class="sign-line short"></span></span></div>
-        <div>被检查单位负责人（签字）：<span class="sign-line"></span><span class="sign-inline">日期：<span class="sign-line short"></span></span></div>
-      </div>
+        <div>检查人员（签字）：${sig('insp', '检查人员')}</div>
+        <div>被检查单位现场负责人（签字）：${sig('site', '现场负责人')}</div>
+        <div>被检查单位负责人（签字）：${sig('legal', '单位负责人')}</div>
+      </div>`;
+      })()}
       <div class="doc-foot-note">本记录表由「安巡智检」根据现场执法检查记录生成 · 编号 ${esc(h.code || '—')}</div>`;
   }
 
@@ -246,6 +257,12 @@
       if (r.mode === 'progress') L.push(`整改中：${r.byName || ''} 表示还需 ${r.days || '?'} 天完成。${r.note || ''}`);
       else L.push(`整改人：${r.byName || ''}　提交时间：${dateTimeStr(r.at)}　整改说明：${r.note || '—'}`);
     }
+    L.push('');
+    L.push('签字确认：');
+    [['insp', '检查人员'], ['site', '被检查单位现场负责人'], ['legal', '被检查单位负责人']].forEach(([k, label]) => {
+      const s = (h.signs || {})[k];
+      L.push(`${label}：${s && s.file ? '已电子签字' + (s.at ? '（' + dateTimeStr(s.at) + '）' : '') : '未签字'}`);
+    });
     return L.join('\n');
   }
   $('#docCopy').onclick = async () => {
