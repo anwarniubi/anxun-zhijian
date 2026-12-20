@@ -1,4 +1,4 @@
-/* 安巡智检 v40 · 检查记录表页：服务端数据 → A4 专业《安全生产执法检查记录表》（打印 / 另存为 PDF）
+/* 安巡智检 v41 · 检查记录表页：服务端数据 → A4 专业《安全生产执法检查记录表》（打印 / 另存为 PDF）
    内容：被检查单位信息（单位/行业/地址/日期/时间/地点）→ 负责人（法定代表人、现场负责人）→ 检查人员 →
    检查发现的问题 → 现场照片（带问题圈注与问题文字）→ 违反的法律法规条款（条号直达原文、罚则=罚款项标红、来源出处）→ 整改要求 → 签字。 */
 (() => {
@@ -25,6 +25,8 @@
   const dash = v => (v == null || String(v).trim() === '' ? '—' : esc(v));
 
   let lastHazard = null;   // 最近一次渲染的文书数据，供「复制文字版」使用
+  let canEdit = false;     // v41：记录所属人 / 管理员 → 文书里带虚线的字段可直接点着改并保存回记录
+  let saving = false;
   const lawLink = (refId, art) => `/law/${encodeURIComponent(refId)}?art=${encodeURIComponent(art || '')}&t=${encodeURIComponent(token)}`;
 
   function render(h) {
@@ -33,6 +35,13 @@
     const insp = h.inspection || {};
     const cites = Array.isArray(h.cites) ? h.cites : [];
     const refs = h.refs || [];
+    // v41：可编辑字段（只读用户打开时退化为纯文本）
+    const ed = (f, v, ph = '点击填写') => canEdit
+      ? `<span class="ed" contenteditable="true" data-f="${f}" data-ph="${esc(ph)}" spellcheck="false">${esc(v == null ? '' : v)}</span>`
+      : (v == null || String(v).trim() === '' ? '—' : esc(v));
+    const edBlock = (f, v, ph = '点击填写') => canEdit
+      ? `<span class="ed ed-block" contenteditable="true" data-f="${f}" data-ph="${esc(ph)}" spellcheck="false">${esc(v == null ? '' : v)}</span>`
+      : (v == null || String(v).trim() === '' ? '—' : esc(v));
 
     // —— 四、法律依据：优先用法律库核验过的 cites（条号直达原文 + 罚款项标红）
     let lawHtml = '';
@@ -73,12 +82,14 @@
     else if (marks.length) marks.forEach(p => { if (p && p.name) probs.push(p.name); });
     else if (h.desc) probs.push(h.desc);
     const probsHtml = probs.length
-      ? `<ol class="prob-ol">${probs.map(p => `<li>${esc(p)}</li>`).join('')}</ol>`
+      ? `<ol class="prob-ol">${probs.map((p, i) => `<li>${canEdit ? `<span class="ed" contenteditable="true" data-prob="${i}" data-ph="点击填写问题点" spellcheck="false">${esc(p)}</span>` : esc(p)}</li>`).join('')}</ol>`
+        + (canEdit ? `<p class="no-print" style="margin:2mm 0 0"><button type="button" class="doc-mini" id="probAdd">＋ 添加一条问题</button></p>` : '')
       : '<p>（本次检查未记录具体问题）</p>';
 
-    // —— 整改要求（有整改期限时一并写上）
-    let req = h.advice || '请按上述隐患描述及法律法规要求，立即组织整改；整改完成后提交整改说明和整改后照片。';
-    if (h.order && h.order.deadline) req += `整改期限：${h.order.deadline}${h.order.owner ? '；整改责任人：' + h.order.owner : ''}。`;
+    // —— 整改要求（有整改期限时一并写上；可编辑时默认句填进输入框，期限后缀只读）
+    const adviceBase = h.advice || '请按上述隐患描述及法律法规要求，立即组织整改；整改完成后提交整改说明和整改后照片。';
+    const orderSuffix = (h.order && h.order.deadline) ? `整改期限：${h.order.deadline}${h.order.owner ? '；整改责任人：' + h.order.owner : ''}。` : '';
+    let req = adviceBase + orderSuffix;
 
     // —— 整改情况（如果企业已提交整改）
     let rectify = '';
@@ -128,24 +139,24 @@
 
       <h2>一、被检查单位基本情况</h2>
       <table class="doc-table">
-        <tr><th>被检查单位名称</th><td colspan="3" class="strong">${dash(insp.unit || h.unit)}</td></tr>
-        <tr><th>行业 / 领域</th><td>${dash(insp.industry || h.industry)}</td><th>检查日期 / 时间</th><td>${dash(checkDate)}　${dash(checkTime)}</td></tr>
-        <tr><th>企业地址</th><td colspan="3">${dash(insp.address)}</td></tr>
-        <tr><th>检查地点 / 场所</th><td colspan="3">${dash(insp.place || h.location)}</td></tr>
+        <tr><th>被检查单位名称</th><td colspan="3" class="strong">${ed('unit', insp.unit || h.unit, '点击填写被检查单位名称')}</td></tr>
+        <tr><th>行业 / 领域</th><td>${ed('industry', insp.industry || h.industry, '点击填写行业')}</td><th>检查日期 / 时间</th><td>${ed('checkDate', insp.checkDate || (h.createdAt ? dateTimeStr(h.createdAt).slice(0, 10) : ''), '日期 如 2026-12-20')}　${ed('checkTime', insp.checkTime || (h.createdAt ? dateTimeStr(h.createdAt).slice(-5) : ''), '时间 如 10:05')}</td></tr>
+        <tr><th>企业地址</th><td colspan="3">${ed('address', insp.address, '点击填写企业地址')}</td></tr>
+        <tr><th>检查地点 / 场所</th><td colspan="3">${ed('place', insp.place || h.location, '点击填写检查地点')}</td></tr>
       </table>
 
       <h2>二、单位负责人 / 现场负责人 / 检查人员</h2>
       <table class="doc-table">
         <tr><th>法定代表人</th><th>职务</th><th colspan="2">联系电话</th></tr>
-        <tr><td class="strong">${dash(insp.legalName)}</td><td>${dash(insp.legalJob)}</td><td colspan="2">${dash(insp.legalPhone)}</td></tr>
+        <tr><td class="strong">${ed('legalName', insp.legalName, '点击填写姓名')}</td><td>${ed('legalJob', insp.legalJob, '职务')}</td><td colspan="2">${ed('legalPhone', insp.legalPhone, '联系电话')}</td></tr>
         <tr><th>现场负责人</th><th>职务</th><th colspan="2">联系电话</th></tr>
-        <tr><td class="strong">${dash(insp.siteName)}</td><td>${dash(insp.siteJob)}</td><td colspan="2">${dash(insp.sitePhone)}</td></tr>
-        <tr><th>检查人员</th><td colspan="3" class="strong">${dash(insp.inspectors || h.inspector || h.reporterName)}</td></tr>
+        <tr><td class="strong">${ed('siteName', insp.siteName, '点击填写姓名')}</td><td>${ed('siteJob', insp.siteJob, '职务')}</td><td colspan="2">${ed('sitePhone', insp.sitePhone, '联系电话')}</td></tr>
+        <tr><th>检查人员</th><td colspan="3" class="strong">${ed('inspectors', insp.inspectors || h.inspector || h.reporterName, '点击填写检查人员')}</td></tr>
       </table>
 
       ${clHtml}
       <h2>四、检查发现的问题</h2>
-      <p class="p-desc">${esc(h.desc || '—')}</p>
+      <p class="p-desc">${edBlock('desc', h.desc, '点击填写隐患描述')}</p>
       ${probsHtml}
       ${violTxt ? `<p class="doc-rectify">违法情形认定：${esc(violTxt)}</p>` : ''}
 
@@ -157,7 +168,7 @@
       <p class="doc-note">以上条文均取自安巡智检法律库并经条号核验，点条号可在手机上直接打开原文；最终以官方发布文本为准。</p>
 
       <h2>${rectify ? '整改要求' : '七、整改要求'}</h2>
-      <p class="p-desc">${esc(req)}</p>
+      <p class="p-desc">${canEdit ? (edBlock('advice', adviceBase, '点击填写整改要求') + (orderSuffix ? `<span class="doc-note">　${esc(orderSuffix)}</span>` : '')) : esc(req)}</p>
 
       ${rectify}
 
@@ -178,6 +189,17 @@
       </div>`;
       })()}
       <div class="doc-foot-note">本记录表由「安巡智检」根据现场执法检查记录生成 · 编号 ${esc(h.code || '—')}</div>`;
+
+    const probAdd = $('#probAdd');
+    if (probAdd) probAdd.onclick = () => {
+      const ol = $('#docWrap .prob-ol');
+      if (!ol) return;
+      const li = document.createElement('li');
+      const sp = document.createElement('span');
+      sp.className = 'ed'; sp.contentEditable = 'true'; sp.setAttribute('data-prob', 'new');
+      sp.setAttribute('data-ph', '点击填写问题点'); sp.spellcheck = false;
+      li.appendChild(sp); ol.appendChild(li); sp.focus();
+    };
   }
 
   async function load() {
@@ -187,8 +209,11 @@
       const d = await r.json().catch(() => null);
       if (!r.ok) throw new Error((d && d.error) || '打不开这条记录');
       const h = d.hazard;
+      canEdit = Boolean(d.mine || d.isAdmin);
       document.title = `安全生产执法检查记录表_${h.code || h.id}`;
       render(h);
+      const sb = $('#docSave');
+      if (sb) sb.hidden = !canEdit;
     } catch (e) {
       $('#docWrap').innerHTML = `<div class="doc-err">打不开这条记录：${esc(e.message || '请从安巡智检里重新打开')}</div>`;
     }
@@ -265,6 +290,72 @@
     });
     return L.join('\n');
   }
+  /* —— v41：把文书里的修改写回这条检查记录（只有记录所属人 / 管理员能用） —— */
+  async function saveDocEdits() {
+    if (!canEdit || saving || !lastHazard) return;
+    const h = lastHazard;
+    const insp0 = h.inspection || {};
+    const fields = {};
+    document.querySelectorAll('#docWrap [data-f]').forEach(el => {
+      fields[el.getAttribute('data-f')] = el.textContent.replace(/\u00a0/g, ' ').trim();
+    });
+    const probEls = Array.from(document.querySelectorAll('#docWrap [data-prob]'));
+    const shownProbs = probEls.map(el => el.textContent.replace(/\u00a0/g, ' ').trim()).filter(Boolean);
+    const baseProbs = Array.isArray(h.problems) ? h.problems : [];
+    const origProbNames = baseProbs.length ? baseProbs.map(p => p.name)
+      : (Array.isArray(h.marks) && h.marks.length ? h.marks.map(p => p.name) : (h.desc ? [h.desc] : []));
+    const body = {
+      desc: fields.desc,
+      advice: fields.advice,
+      inspection: {
+        ...insp0,
+        unit: fields.unit, industry: fields.industry, address: fields.address,
+        checkDate: fields.checkDate, checkTime: fields.checkTime, place: fields.place,
+        legalName: fields.legalName, legalJob: fields.legalJob, legalPhone: fields.legalPhone,
+        siteName: fields.siteName, siteJob: fields.siteJob, sitePhone: fields.sitePhone,
+        inspectors: fields.inspectors,
+      },
+    };
+    if (baseProbs.length || shownProbs.join('\n') !== origProbNames.join('\n')) {
+      body.problems = probEls.map(el => {
+        const name = el.textContent.replace(/\u00a0/g, ' ').trim();
+        const i = Number(el.getAttribute('data-prob'));
+        const orig = Number.isInteger(i) && baseProbs[i] ? baseProbs[i] : null;
+        return { name, manual: orig ? Boolean(orig.manual) : true };
+      }).filter(p => p.name);
+    }
+    const btn = $('#docSave');
+    saving = true;
+    if (btn) { btn.disabled = true; btn.textContent = '正在保存…'; }
+    try {
+      const r = await fetch(`/api/hazards/${encodeURIComponent(hid)}?t=${encodeURIComponent(token)}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((d && d.error) || '保存失败');
+      toast('修改已保存，已写回这条检查记录');
+      await load();
+    } catch (e) {
+      toast('保存失败：' + ((e && e.message) || '请稍后重试'));
+    } finally {
+      saving = false;
+      if (btn) { btn.disabled = false; btn.textContent = '💾 保存修改'; }
+    }
+  }
+  // 单行字段禁止回车换行；粘贴只保留纯文本，避免把网页格式带进文书
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' && ev.target && ev.target.classList && ev.target.classList.contains('ed') && !ev.target.classList.contains('ed-block')) {
+      ev.preventDefault();
+    }
+  });
+  document.addEventListener('paste', ev => {
+    const el = ev.target && ev.target.closest ? ev.target.closest('.ed') : null;
+    if (!el) return;
+    ev.preventDefault();
+    const txt = String((ev.clipboardData || window.clipboardData).getData('text') || '');
+    document.execCommand('insertText', false, el.classList.contains('ed-block') ? txt.replace(/\r/g, '') : txt.replace(/\s+/g, ' '));
+  });
+  $('#docSave').onclick = () => saveDocEdits();
   $('#docCopy').onclick = async () => {
     if (!lastHazard) { toast('文书还没生成好，稍等一下再点'); return; }
     const txt = docPlainText();

@@ -1508,7 +1508,7 @@ async function handle(req, res) {
         ? DS_VISION
         : [AI_KEY ? AI_VISION : '', DS_KEY ? DS_VISION : ''].filter(Boolean).join(' + ') + '（双重识别）';
     return json(res, 200, {
-      ok: true, name: 'anxun-cloud', version: '40.0',
+      ok: true, name: 'anxun-cloud', version: '41.0',
       users: DB.users.length, hazards: DB.hazards.length,
       ai: Boolean(AI_KEY || DS_KEY), model: modelLabel || AI_VISION,
       visionMode: VISION_MODE, zhipuModel: AI_VISION, deepseekModel: DS_VISION,
@@ -2071,6 +2071,9 @@ async function handle(req, res) {
     }
     if (Array.isArray(b.cites)) h.cites = resolveCites(b.cites);
     if (Array.isArray(b.marks)) h.marks = normMarks(b.marks);
+    if (Array.isArray(b.problems)) {
+      h.problems = b.problems.map(p => ({ name: String((p && p.name) || '').trim().slice(0, 40), manual: Boolean(p && p.manual) })).filter(p => p.name).slice(0, 8);
+    }
     if (typeof b.suspectVerdict === 'string' && ['confirmed', 'cleared', ''].includes(b.suspectVerdict)) {
       if (h.violation || b.suspectVerdict) h.violation = { verdict: b.suspectVerdict, note: (h.violation && h.violation.note) || '', at: nowISO() };
     }

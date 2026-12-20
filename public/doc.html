@@ -25,6 +25,11 @@
   .ed{display:inline-block;min-width:60px;min-height:1.4em;outline:none;border-bottom:1px dashed #bbb}
   .ed:empty:before{content:attr(data-ph);color:#aaa}
   .ed:focus{border-bottom:1px solid #0a8}
+  .ed-block{display:block;min-width:0;min-height:1.4em;border-bottom:1px dashed #bbb;white-space:pre-wrap;outline:none;padding:1px 2px;border-radius:3px;line-height:1.75}
+  .ed-block:empty:before{content:attr(data-ph);color:#aaa}
+  .ed-block:focus{background:#f3fbf7;border-bottom:1px solid #0a8}
+  .prob-ol .ed{display:inline-block;min-width:60%;max-width:100%}
+  .doc-mini{border:1px dashed #7fb3a1;background:#f5fbf8;color:#155a46;border-radius:8px;padding:4px 12px;font-size:12.5px;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
   h2{font-size:15.5px;margin:6mm 0 2mm;font-weight:800;letter-spacing:.05em}
   .p-desc{white-space:pre-wrap;text-align:justify;margin:0;text-indent:2em}
   .ref-item{margin:0 0 2.5mm;padding-left:1em;text-indent:-1em}
@@ -93,19 +98,24 @@
     .paper-wrap{width:auto;min-height:0;margin:0;padding:0;box-shadow:none}
     h2{break-after:avoid}
     .doc-photo{break-inside:avoid}
+    .ed,.ed-block{border-bottom-color:transparent!important;background:none!important;padding:0}
+    .ed:empty:before,.ed-block:empty:before{content:''}
+    .prob-ol .ed{display:inline;min-width:0}
+    .doc-mini{display:none}
   }
 </style>
 </head>
 <body>
 <div class="toolbar no-print">
+  <button id="docSave" class="ghost" type="button" hidden>💾 保存修改</button>
   <button id="docPrint" class="primary" type="button">🖨 打印 / 另存为 PDF</button>
   <button id="docShare" class="ghost" type="button">📤 分享文书到微信</button>
   <button id="docCopy" class="ghost" type="button">📋 复制文字版</button>
-  <span class="tip">要发 PDF：点「打印 / 另存为 PDF」把「目标打印机」选成「另存为 PDF」，再到微信里发给对方；也可以点「分享文书到微信」把文书链接发过去，对方点开也能看、打印或存 PDF；点「复制文字版」可把整篇文书转成文字直接粘贴到微信。文书里带下划线的字可以直接点着改。</span>
+  <span class="tip">要发 PDF：点「打印 / 另存为 PDF」把「目标打印机」选成「另存为 PDF」，再到微信里发给对方；也可以点「分享文书到微信」把文书链接发过去，对方点开也能看、打印或存 PDF；点「复制文字版」可把整篇文书转成文字直接粘贴到微信。记录所属人（或管理员）可直接点文书里带虚线的文字修改，改完点上方「💾 保存修改」写回这条记录（只读分享的人看不到修改痕迹）；打印前记得先保存。</span>
   <button id="docClose" class="ghost" type="button">关闭</button>
 </div>
 <div id="docToast" class="doc-toast" hidden></div>
 <div id="docWrap" class="paper-wrap"><div class="doc-err">正在生成文书…</div></div>
-<script src="/doc.js?v=40"></script>
+<script src="/doc.js?v=41"></script>
 </body>
 </html>
