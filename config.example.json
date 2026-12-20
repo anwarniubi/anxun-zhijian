@@ -1,0 +1,11 @@
+{
+  "port": 8799,
+  "apiKey": "填写智谱开放平台 API Key（glm-4.6v-flash 视觉识别，必填）",
+  "deepseekApiKey": "填写 DeepSeek API Key（deepseek-flash 文本复核，选填）",
+  "visionMode": "dual",
+  "visionModel": "glm-4.6v-flash",
+  "deepseekModel": "deepseek-flash",
+  "deepseekBaseUrl": "https://api.deepseek.com",
+  "baiduAk": "选填：百度地图开放平台 AK（检查地点定位）",
+  "amapKey": "选填：高德地图 Web 服务 Key（与百度二选一）"
+}

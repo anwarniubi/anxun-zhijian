@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>法律法规原文 · 安巡智检</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:#eef2f0;color:#16211d;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.75}
+  .topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;background:#0f2a22;color:#e8f5ef;padding:10px 14px}
+  .topbar b{flex:1;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topbar button{border:none;border-radius:9px;padding:7px 13px;font-size:13px;font-weight:700;cursor:pointer;background:#223f36;color:#e8f5ef}
+  .wrap{max-width:820px;margin:14px auto 50px;padding:0 12px}
+  .card{background:#fff;border-radius:14px;padding:16px 16px 10px;box-shadow:0 4px 16px rgba(0,0,0,.06);margin-bottom:12px}
+  .cat{display:inline-block;background:#e7f6ef;color:#0a8f63;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700;margin-bottom:6px}
+  h1{font-size:19px;margin:2px 0 4px;line-height:1.4}
+  .meta{color:#5b6d66;font-size:13px;margin:0 0 8px}
+  .src{font-size:12.5px;color:#5b6d66;margin:6px 0 0}
+  .src a{color:#0a8f63;font-weight:700;text-decoration:none}
+  .art{border:1px solid #e3eae6;border-radius:12px;padding:12px 13px;margin:10px 0;background:#fbfdfc;scroll-margin-top:70px}
+  .art.hl{border:2px solid #e23b2e;background:#fff6f4;box-shadow:0 0 0 4px rgba(226,59,46,.12)}
+  .art .no{display:inline-block;font-weight:800;color:#0b6e4f;margin-right:6px}
+  .art .now{margin-left:8px;background:#e23b2e;color:#fff;border-radius:6px;font-size:11.5px;padding:1px 7px;font-weight:700;vertical-align:2px}
+  .art p{margin:4px 0 0;white-space:pre-wrap;font-size:15px}
+  .pen{margin-top:8px;border-left:4px solid #d92d20;background:#fff1ee;color:#b42318;border-radius:8px;padding:8px 10px;font-size:14px;font-weight:700;white-space:pre-wrap}
+  .pen b{color:#d92d20}
+  .none{color:#6b7a74;font-size:14px}
+  .jump{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#0f2a22;color:#fff;border-radius:30px;padding:8px 16px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:92vw}
+  .jump button{border:none;border-radius:20px;padding:5px 12px;margin-left:8px;background:#e23b2e;color:#fff;font-weight:700;font-size:13px}
+  .err{padding:40px 12px;text-align:center;color:#a33}
+  @media (max-width:520px){ .wrap{padding:0 8px} .card{padding:14px 12px 8px} h1{font-size:17px} }
+</style>
+</head>
+<body>
+<div class="topbar"><button id="lawBack" type="button">← 返回</button><b id="lawTopTitle">法律法规原文</b><button id="lawOfficial" type="button">官方原文 ↗</button></div>
+<div class="wrap" id="lawWrap"><div class="card"><div class="err">正在加载条文…</div></div></div>
+<script src="/law.js?v=39"></script>
+</body>
+</html>

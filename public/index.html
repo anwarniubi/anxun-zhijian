@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00b578">
+<title>安巡智检 · 隐患排查</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="安巡智检">
+<link rel="stylesheet" href="/style.css?v=39">
+</head>
+<body>
+
+<div id="boot" style="position:fixed;inset:0;z-index:9999;background:#0f1a17;color:#e8f5ef;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:system-ui,-apple-system,'PingFang SC',sans-serif">
+  <div style="width:44px;height:44px;border:3px solid rgba(255,255,255,.18);border-top-color:#3ddc97;border-radius:50%;animation:bs .9s linear infinite"></div>
+  <div style="font-size:15px;letter-spacing:.5px">安巡智检 · 正在加载…</div>
+  <div style="font-size:12px;opacity:.55">网络慢时请等一会儿</div>
+</div>
+<style>@keyframes bs{to{transform:rotate(360deg)}}</style>
+<script>window.addEventListener('load',function(){var b=document.getElementById('boot');if(b)b.remove();});setTimeout(function(){var b=document.getElementById('boot');if(b)b.remove();},25000);</script>
+
+<!-- ============ 登录 ============ -->
+<section id="screenAuth" class="auth">
+  <div class="auth-bg"></div>
+  <div class="auth-card">
+    <div class="auth-logo">安</div>
+    <h1>安巡智检</h1>
+    <p class="auth-sub">政府执法 · 企业自查 · 检查机构 · 登录后选择要进入的界面</p>
+
+    <form id="authForm" autocomplete="off">
+      <label class="field">
+        <span>昵称</span>
+        <input id="nickInput" type="text" maxlength="16" placeholder="比如：张安全" required>
+      </label>
+      <label class="field">
+        <span>密码 <em id="passHint">（第一次来的昵称会自动注册，老用户填原来的密码）</em></span>
+        <input id="passInput" type="password" maxlength="32" placeholder="简单记一句就行">
+      </label>
+      <button id="authBtn" class="primary big" type="submit">登录</button>
+      <p id="authErr" class="err" hidden></p>
+      <div class="auth-extra">
+        <button id="forgotLink" class="link-btn" type="button">忘记密码？</button>
+      </div>
+    </form>
+
+    <div id="forgotBox" hidden>
+      <div class="forgot-head">
+        <h2>忘记密码</h2>
+        <button id="forgotBack" class="link-btn" type="button">← 返回登录</button>
+      </div>
+      <p class="muted small" style="margin:4px 0 12px">向创始人发一条重置申请，创始人同意后，用申请码设置新密码。</p>
+
+      <div class="forgot-step">
+        <h3>① 发送重置申请</h3>
+        <label class="field">
+          <span>你的昵称</span>
+          <input id="frNick" class="input" type="text" maxlength="16" placeholder="忘记密码的那个昵称">
+        </label>
+        <label class="field">
+          <span>给创始人的说明 <em>（选填，方便认出你）</em></span>
+          <input id="frNote" class="input" type="text" maxlength="200" placeholder="比如：我是张二，二车间">
+        </label>
+        <button id="frSend" class="primary big full" type="button">发送重置申请</button>
+        <div id="frResult" class="fb-result" hidden></div>
+      </div>
+
+      <div class="forgot-step">
+        <div class="forgot-step-head">
+          <h3>② 已同意后设置新密码</h3>
+          <button id="frCheck" class="link-btn inline" type="button">检查进度</button>
+        </div>
+        <label class="field">
+          <span>昵称</span>
+          <input id="frNick2" class="input" type="text" maxlength="16" placeholder="同一个昵称">
+        </label>
+        <label class="field">
+          <span>申请码 <em>（提交申请后获得）</em></span>
+          <input id="frCode" class="input" type="text" inputmode="numeric" maxlength="6" placeholder="6 位数字申请码">
+        </label>
+        <label class="field">
+          <span>新密码 <em>（至少 4 位）</em></span>
+          <input id="frPass" class="input" type="password" maxlength="64" placeholder="设置一个新密码">
+        </label>
+        <label class="field">
+          <span>再输一遍新密码</span>
+          <input id="frPass2" class="input" type="password" maxlength="64" placeholder="确认新密码">
+        </label>
+        <button id="frConfirm" class="primary big full" type="button">设置新密码</button>
+        <p id="frErr" class="err" hidden></p>
+        <p id="frStatus" class="muted small" style="margin-top:8px"></p>
+      </div>
+    </div>
+
+    <p id="authFoot" class="foot-tip" style="padding-top:14px">不用手机号：昵称 + 密码 → 登录；第一次来的昵称自动注册</p>
+  </div>
+</section>
+
+<!-- ============ 登录后：选择进入哪个界面（v37） ============ -->
+<section id="screenPick" class="pick" hidden>
+  <div class="auth-card pick-card">
+    <div class="auth-logo">安</div>
+    <h1>选择要进入的界面</h1>
+    <p id="pickHello" class="muted small pick-hello">—</p>
+    <button type="button" class="pick-opt pick-check" id="pickCheck">
+      <b>🛡️ 执法检查端</b>
+      <i>政府执法部门 / 第三方检查机构（同一套）<br>新增执法检查（先建检查信息表）· 检查记录表 · 法律库</i>
+    </button>
+    <button type="button" class="pick-opt pick-ent" id="pickEnt">
+      <b>🏭 企业自查端</b>
+      <i>更简洁直观：拍照自查上报 · 整改闭环 · 五定通知单</i>
+    </button>
+    <button type="button" class="link-btn" id="pickLogout" style="margin-top:12px">退出登录</button>
+  </div>
+</section>
+
+<!-- ============ 主界面 ============ -->
+<section id="screenMain" class="app" hidden>
+  <div id="impBar" class="imp-bar" hidden>
+    <span>正在接管 <b id="impName"></b> 的账号</span>
+    <button id="impBack" class="primary small" type="button">返回管理员</button>
+  </div>
+  <header class="appbar">
+    <div class="appbar-left">
+      <span class="avatar" id="avatar">安</span>
+      <div>
+        <h2 id="helloName">你好</h2>
+        <p id="helloRole">现场人员</p>
+      </div>
+    </div>
+    <button id="logoutBtn" class="icon-btn" type="button" title="退出">退出</button>
+  </header>
+
+  <main id="views">
+    <!-- 拍照上报 -->
+    <section class="view" data-view="shoot">
+      <!-- v37：执法检查第一步——先建「检查信息表」，点「开始排查」后自动写进检查记录表和最终检查表（原来的「这次拍的是哪里」已取消，检查地点在表里填） -->
+      <section id="inspForm" class="card insp-form" hidden>
+        <div class="insp-head">
+          <h3>① 检查信息（先建表）</h3>
+          <p class="muted small">先填被检查单位和负责人信息，点「开始排查」后开始拍照；这些信息会自动写进检查记录表和最终检查表。</p>
+        </div>
+        <div class="insp-grid">
+          <div class="field insp-span2 unit-field"><span>被检查单位名称 * <em>（已建档企业会自动联想，点一下带出企业档案）</em></span><input id="ifUnit" class="input" maxlength="60" placeholder="如：XX化工有限公司（输入可搜索已建档企业）" autocomplete="off"><div id="unitSug" class="unit-sug" hidden></div></div>
+          <label class="field"><span>行业 / 领域 *</span>
+            <select id="ifIndustry" class="input">
+              <option value="">请选择行业领域</option>
+              <option>化工 / 危险化学品</option><option>工贸 · 金属冶炼</option><option>工贸 · 粉尘涉爆</option>
+              <option>工贸 · 有限空间</option><option>工贸 · 机械制造</option><option>建筑施工</option>
+              <option>消防安全重点单位</option><option>特种设备使用单位</option><option>人员密集场所</option><option>其他行业</option>
+            </select>
+          </label>
+          <label class="field"><span>检查日期 *</span><input id="ifDate" class="input" type="date"></label>
+          <label class="field insp-span2"><span>企业地址 *</span><input id="ifAddr" class="input" maxlength="120" placeholder="如：辽宁省大连市甘井子区XX路88号"></label>
+          <label class="field"><span>检查时间 *</span><input id="ifTime" class="input" type="time"></label>
+          <div class="field insp-span2">
+            <span>检查地点 / 场所 <em>（具体到车间、部位、点位）</em> <button type="button" class="loc-btn" id="ifLocBtn">📍 定位</button></span>
+            <input id="ifPlace" class="input" maxlength="80" placeholder="如：一车间东侧配电室；不会填就点右上角「📍 定位」自动填入">
+          </div>
+        </div>
+        <div id="ifGeoLine" class="geo-line" hidden></div>
+        <div id="inspCl" class="insp-cl" hidden></div>
+
+        <h3 class="insp-sub">② 单位负责人 / 现场负责人</h3>
+        <p class="muted small" style="margin:-2px 0 8px">法定代表人（或单位主要负责人）和现场负责人，各填姓名、职务、电话三项。</p>
+        <div class="insp-grid">
+          <label class="field"><span>法定代表人 · 姓名 *</span><input id="ifLegalName" class="input" maxlength="30" placeholder="如：张建国"></label>
+          <label class="field"><span>职务</span><input id="ifLegalJob" class="input" maxlength="30" placeholder="如：董事长 / 总经理"></label>
+          <label class="field"><span>电话</span><input id="ifLegalPhone" class="input" type="tel" maxlength="30" placeholder="手机或座机"></label>
+        </div>
+        <div class="insp-grid">
+          <label class="field"><span>现场负责人 · 姓名 *</span><input id="ifSiteName" class="input" maxlength="30" placeholder="如：李强"></label>
+          <label class="field"><span>职务</span><input id="ifSiteJob" class="input" maxlength="30" placeholder="如：安全主管 / 车间主任"></label>
+          <label class="field"><span>电话</span><input id="ifSitePhone" class="input" type="tel" maxlength="30" placeholder="手机或座机"></label>
+        </div>
+
+        <h3 class="insp-sub">③ 检查人员</h3>
+        <label class="field"><span>检查人员姓名 * <em>（多人用顿号隔开）</em></span><input id="ifInspectors" class="input" maxlength="60" placeholder="如：王执法、李执法"></label>
+        <p id="inspErr" class="err" hidden></p>
+        <button type="button" class="primary big full" id="inspStart">开始排查 →</button>
+      </section>
+
+      <div id="inspBar" class="insp-bar" hidden>
+        <div><b id="inspBarTitle">—</b><span id="inspBarSub">—</span></div>
+        <button type="button" class="ghost small" id="inspEditBtn">修改检查信息</button>
+      </div>
+
+      <div id="inspHist" class="insp-hist" hidden></div>
+      <div id="inspClBar" class="insp-clbar" hidden></div>
+
+
+      <div id="shootBody">
+
+      <div class="shot-area" id="shotArea">
+        <input id="camInput" type="file" accept="image/*" capture="environment" hidden>
+        <input id="albumInput" type="file" accept="image/*" multiple hidden>
+        <div id="shotEmpty" class="shot-empty">
+          <div class="shot-icon">📷</div>
+          <b>拍一张现场照片</b>
+          <span>同一处可以多拍几张：正面 / 侧面 / 全景</span>
+          <div class="shot-btns">
+            <button id="camBtn" class="primary" type="button">拍照</button>
+            <button id="albumBtn" class="ghost" type="button">相册多选</button>
+          </div>
+        </div>
+        <div id="shotList" class="shot-list" hidden></div>
+        <p id="shotHint" class="shot-hint" hidden>原图上传、不压缩。点任意一张照片可以「圈重点」，AI 会更重点看那里，整张图其他地方也照样检查。</p>
+      </div>
+
+      <div id="markPanel" class="mark-panel" hidden></div>
+
+      <div class="card" id="audioCard">
+        <div class="card-head">
+          <h3>录音备注 <span class="muted small" style="font-weight:400">（选填）</span></h3>
+        </div>
+        <p class="muted small" style="margin:0 0 8px">现场口述一两句补充说明，最长 60 秒，跟隐患一起保存。</p>
+        <div class="audio-ctrls">
+          <button id="recBtn" class="ghost" type="button">🎤 录一段</button>
+          <label class="ghost file-btn" for="audioInput">📁 选音频文件</label>
+          <input id="audioInput" type="file" accept="audio/*" hidden>
+        </div>
+        <div id="audioState" class="audio-state" hidden></div>
+        <audio id="audioPlay" controls hidden></audio>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>发现了什么</h3>
+          <div class="ai-head-right">
+            <button id="aiBtn" class="ai-btn" type="button" disabled>
+              <span>✦</span> AI 识别
+            </button>
+            <span id="aiModelTag" class="ai-model-tag">智谱 GLM-4.6V-Flash + DeepSeek-V4.1-Flash</span>
+          </div>
+        </div>
+        <p id="aiTip" class="muted small" hidden></p>
+        <textarea id="descInput" class="input area" maxlength="300" rows="3" placeholder=""></textarea>
+        <p id="aiLawTip" class="muted small" hidden>已把匹配到的违反法条写进隐患描述，可以自己再改。</p>
+        <div id="aiAdviceBox" class="ai-advice" hidden>
+          <div class="ai-advice-head"><b>✦ AI 参考建议</b><span>没有默认填进去</span></div>
+          <p id="aiAdviceText"></p>
+          <button type="button" class="ghost small" id="aiAdviceUse">采用到整改建议</button>
+        </div>
+        <div class="row-2">
+          <label class="field">
+            <span>隐患类型</span>
+            <select id="typeInput" class="input">
+              <option>电气</option><option>消防</option><option>机械</option>
+              <option>高处作业</option><option>受限空间</option><option>化学品</option>
+              <option>劳保用品</option><option>标识缺失</option><option>其他</option>
+            </select>
+          </label>
+          <div class="field">
+            <div class="field-label"><span>风险等级</span><button type="button" class="link-btn inline" id="levelHelp">评判标准 ›</button></div>
+            <div class="seg" id="levelSeg">
+              <button type="button" class="seg-btn active" data-level="一般">一般</button>
+              <button type="button" class="seg-btn" data-level="较大">较大</button>
+              <button type="button" class="seg-btn" data-level="重大">重大</button>
+            </div>
+          </div>
+        </div>
+        <details class="more">
+          <summary>整改建议 / 依据条款 / 整改责任人</summary>
+          <textarea id="adviceInput" class="input area" rows="2" maxlength="200" placeholder="整改建议（可以留空，或参考 AI 建议点「采用」）"></textarea>
+          <input id="basisInput" class="input" maxlength="160" placeholder="依据，如 GB 30871-2022">
+          <input id="ownerInput" class="input" maxlength="30" placeholder="整改责任人（选填），如：王班长" style="margin-top:8px">
+        </details>
+      </div>
+
+      <button id="submitBtn" class="primary big full" type="button" disabled>提交到我的台账</button>
+      <p class="foot-tip">提交后只有你自己能看见；要给别人看，去「台账」里发送。</p>
+      </div><!-- /shootBody -->
+    </section>
+
+    <!-- 我的记录 / 台账（第一页） -->
+    <section class="view active" data-view="records">
+      <!-- v35：身份工作台（政府执法部门 / 企业自查 / 检查机构 三套首页） -->
+      <section id="roleHero" class="role-hero" data-sector="ent" hidden>
+        <div class="rh-head">
+          <span class="rh-tag" id="rhTag">企业自查</span>
+          <h3 id="rhTitle">企业自查工作台</h3>
+          <p id="rhSub">隐患自查上报 · 整改闭环 · 五定通知单</p>
+        </div>
+        <div class="rh-stats">
+          <div><b id="rhS1">0</b><span id="rhL1">自查记录</span></div>
+          <div><b id="rhS2">0</b><span id="rhL2">待整改</span></div>
+          <div><b id="rhS3">0</b><span id="rhL3">待审核</span></div>
+          <div><b id="rhS4">0</b><span id="rhL4">已销号</span></div>
+        </div>
+        <div class="rh-actions" id="rhActions"></div>
+      </section>
+      <button id="addHazardBtn" class="primary big full add-hazard-btn" type="button">＋ 新增隐患（拍照上报）</button>
+
+      <div class="seg scope-seg" id="recScope">
+        <button class="seg-btn active" data-scope="mine" type="button">我的台账</button>
+        <button class="seg-btn" data-scope="sent" type="button">我发出的 <span id="sentCnt"></span></button>
+      </div>
+
+      <div id="recMineBox">
+        <div class="toolbar">
+          <input id="searchInput" class="input search" placeholder="搜描述 / 地点 / 编号">
+        </div>
+        <div class="row-2" style="margin-bottom:8px">
+          <button id="exportAllBtn" class="ghost" type="button">保存 Excel</button>
+          <button id="shareAllBtn" class="ghost" type="button">分享到微信 / QQ</button>
+        </div>
+        <div class="chips" id="filterChips">
+          <button type="button" class="chip on" data-filter="all">全部 <span class="chip-num" id="cntAll">0</span></button>
+          <button type="button" class="chip" data-filter="open">待整改 <span class="chip-num" id="cntOpen">0</span></button>
+          <button type="button" class="chip overdue-chip" data-filter="overdue">逾期 <span class="chip-num" id="cntOverdue">0</span></button>
+          <button type="button" class="chip" data-filter="orders">📋 通知单 <span class="chip-num" id="cntOrders">0</span></button>
+          <button type="button" class="chip" data-filter="reviewing">待审核 <span class="chip-num" id="cntReviewing">0</span></button>
+          <button type="button" class="chip" data-filter="done">已销号 <span class="chip-num" id="cntDone">0</span></button>
+          <button type="button" class="chip" data-filter="major">重大 <span class="chip-num" id="cntMajor">0</span></button>
+          <button type="button" class="chip gallery-chip" id="photoChip">照片 <span class="chip-num" id="cntPhotos">0</span></button>
+          <button type="button" class="chip gallery-chip case-chip" id="caseChip">案例库 <span class="chip-num" id="cntCases">0</span></button>
+        </div>
+        <button id="overdueAlert" class="overdue-alert" type="button" hidden></button>
+        <div class="chips type-chips" id="typeChips" hidden></div>
+        <button id="sendAllBtn" class="ghost big" type="button" style="margin:10px 0 2px">选择记录发送给同事</button>
+
+        <div id="recordList" class="list"></div>
+        <div id="recordEmpty" class="empty" hidden>
+          <div>🗂</div><b>还没有记录</b><span>点上面的「＋ 新增隐患」，拍一张提交后就在这里</span>
+        </div>
+      </div>
+
+      <div id="recSentBox" hidden>
+        <p class="muted small" style="margin:10px 2px 0">你发出去的记录都在这里：能看对方<span class="st-inline st-unviewed">还没查看</span> / <span class="st-inline st-viewed">已查看</span> / <span class="st-inline st-done">已整改</span>，点条目可打开原记录。</p>
+        <div id="sentList" class="list"></div>
+        <div id="sentEmpty" class="empty" hidden>
+          <div>📤</div><b>还没有发出过记录</b><span>在「我的记录」里点开一条，再点「发送给同事」</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 收件箱 -->
+    <section class="view" data-view="inbox">
+      <div class="section-head">
+        <h3>收到的上报</h3>
+        <span id="inboxCount" class="badge-soft">0</span>
+      </div>
+      <div id="inboxList" class="list"></div>
+      <div id="inboxEmpty" class="empty" hidden>
+        <div>📥</div><b>暂时没有收到东西</b><span>同事在「记录」里点「发送给同事」，选你，就会出现在这里</span>
+      </div>
+    </section>
+
+    <!-- 我的 -->
+    <section class="view" data-view="me">
+      <div class="profile-card">
+        <span class="avatar big" id="avatar2">安</span>
+        <div>
+          <h3 id="meName">—</h3>
+          <p id="meRole">—</p>
+        </div>
+      </div>
+      <details class="faq-box card colleague-card" id="colleagueCard">
+        <summary><span>添加同事</span><span class="muted small" id="colCount">0 位</span></summary>
+        <div class="faq-inner">
+          <p class="muted small col-intro">把你的同事ID发给对方，或输入对方ID申请；对方同意后双方才算同事，才能互发隐患记录。</p>
+          <div id="colleagueBox" class="col-panel"></div>
+        </div>
+      </details>
+      <details class="faq-box card">
+        <summary>常见问题 · 数据存哪 · 谁能看我的照片</summary>
+        <div class="faq-lines">
+          <div class="line"><span>数据存在哪</span><b>云端服务器，按账户分开存</b></div>
+          <div class="line"><span>别人能看到我的照片吗</span><b>不能，除非我主动发送给同事</b></div>
+          <div class="line"><span>账号需要手机号吗</span><b>不需要，昵称就行</b></div>
+          <div class="line"><span>识别用的什么</span><b>智谱 + DeepSeek 双重识别，真看图</b></div>
+          <div class="line"><span>电脑关了还能用吗</span><b>能，跑在腾讯云服务器上</b></div>
+        </div>
+      </details>
+
+      <details class="faq-box card fb-card" id="fbCard">
+        <summary><span>意见箱</span><span class="muted small">问 AI / 提建议</span></summary>
+        <div class="faq-inner">
+          <p class="muted small" style="margin:0 0 8px">有问题可以直接问，AI 先回复；建议和批评会同步到创始人后台。</p>
+          <div class="chips" id="fbCats">
+            <button type="button" class="chip on" data-cat="使用疑问">使用疑问</button>
+            <button type="button" class="chip" data-cat="功能建议">功能建议</button>
+            <button type="button" class="chip" data-cat="界面排版">界面排版</button>
+            <button type="button" class="chip" data-cat="识别不准">识别不准</button>
+            <button type="button" class="chip" data-cat="其他">其他</button>
+          </div>
+          <textarea id="fbInput" class="input area" rows="3" maxlength="500" placeholder="您还有什么问题写在这里；对这个小程序的意见、批评也都可以写"></textarea>
+          <button id="fbSend" class="primary big full" type="button" style="margin-top:10px">提交</button>
+          <div id="fbResult" class="fb-result" hidden></div>
+        </div>
+      </details>
+
+      <details class="faq-box card" id="myFbBox" hidden>
+        <summary>我提交过的意见（<span id="myFbCount">0</span>）</summary>
+        <div id="myFbList" class="fb-list"></div>
+      </details>
+
+      <button id="switchWsBtn" class="ghost big full" type="button" style="margin-bottom:9px">切换界面（执法检查端 / 企业自查端）</button>
+      <button id="switchBtn" class="ghost big full" type="button" style="margin-bottom:9px">切换账户</button>
+      <button id="logoutBtn2" class="ghost big full" type="button">退出登录</button>
+      <p class="foot-tip">安巡智检 · v39.0 云端版 · 一业一单 · 一企一档 · 双重识别</p>
+    </section>
+
+    <!-- 管理后台（仅创始人账户可见） -->
+    <section class="view" data-view="admin">
+      <div class="section-head" style="margin-top:4px">
+        <h3>管理员看板</h3>
+        <span class="badge-soft">点卡片看明细</span>
+      </div>
+      <div class="dash-grid" id="admDash">
+        <button type="button" class="dash-card" data-dash="month"><b id="dMonth">0</b><span>本月检查次数</span></button>
+        <button type="button" class="dash-card warn" data-dash="open"><b id="dOpen">0</b><span>待整改<em id="dOverdue" class="dash-sub" hidden></em></span></button>
+        <button type="button" class="dash-card review" data-dash="reviewing"><b id="dReviewing">0</b><span>待审核</span></button>
+        <button type="button" class="dash-card ok" data-dash="done"><b id="dDone">0</b><span>闭环案例</span></button>
+        <button type="button" class="dash-card major" data-dash="major"><b id="dMajor">0</b><span>经典案例</span></button>
+        <button type="button" class="dash-card laws" data-dash="laws"><b id="dLaws">0</b><span>法规库</span></button>
+        <button type="button" class="dash-card order" data-dash="orders"><b id="dOrders">0</b><span>五定通知单<em id="dOrdersOd" class="dash-sub" hidden></em></span></button>
+        <button type="button" class="dash-card lib" data-dash="library"><b id="dLib">0</b><span>隐患库<em id="dLibSub" class="dash-sub" hidden></em></span></button>
+      </div>
+      <button type="button" class="ghost small" id="admCasesBtn" style="margin-top:8px">📚 打开全员案例库 ›</button>
+
+      <div class="section-head" style="margin-top:16px">
+        <h3>待我审核的整改</h3>
+        <span class="badge-soft" id="adReviewCount">0 条</span>
+      </div>
+      <p class="muted small" style="padding:0 2px 4px">整改人提交「整改完成」后先由 AI 复核前后照片，再到这里等管理员确认；点「审核」可批准销号或退回整改。</p>
+      <div id="adReviewList" class="list"></div>
+
+      <div class="stat-row">
+        <div class="stat"><b id="adUsers">0</b><span>用户</span></div>
+        <div class="stat"><b id="adHazards">0</b><span>记录</span></div>
+        <div class="stat"><b id="adImages">0</b><span>照片</span></div>
+        <div class="stat"><b id="adUnread">0</b><span>未读意见</span></div>
+      </div>
+
+      <div class="section-head" style="margin-top:20px">
+        <h3>密码重置申请</h3>
+        <span class="badge-soft" id="adPwdCount">0 条待同意</span>
+      </div>
+      <p class="muted small" style="padding:0 2px 4px">用户在登录页点「忘记密码」后会出现在这里。同意后，对方用申请码设置新密码；也可以直接在下面成员管理里重置密码或接管登录。</p>
+      <div id="adPwdList" class="list"></div>
+
+      <div class="section-head" style="margin-top:20px">
+        <h3>意见箱</h3>
+        <span class="badge-soft" id="adFbCount">0</span>
+      </div>
+      <p class="muted small" style="padding:0 2px 4px">所有用户在小程序「我的」页提交的问题、批评和建议都会出现在这里，AI 已经先回复过一遍。</p>
+      <div id="adFbList" class="list"></div>
+
+      <div class="section-head" style="margin-top:20px">
+        <h3>成员管理</h3>
+      </div>
+      <p class="muted small" style="padding:0 2px 4px">「重置密码」可给忘记密码的成员设新密码；「接管登录」可直接进入他的账号查看记录，顶部随时能返回管理员。停用后对方不能登录，也不会再出现在「发送给同事」名单里。</p>
+      <div id="adUserList" class="list"></div>
+
+      <div class="section-head" style="margin-top:20px">
+        <h3>所有人的记录</h3>
+        <span class="badge-soft" id="adHzCount">0</span>
+      </div>
+      <div id="adHzList" class="list"></div>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-tab="records" type="button">
+      <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+      <span>台账</span>
+    </button>
+    <button class="tab" data-tab="shoot" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>
+      <span>拍照</span>
+    </button>
+    <button class="tab" data-tab="inbox" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/></svg>
+      <span>收件箱</span>
+      <i id="tabDot" class="dot" hidden></i>
+    </button>
+    <button class="tab" data-tab="admin" id="tabAdmin" type="button" hidden>
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.4-3.2 8-8 9-4.8-1-8-4.6-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      <span>后台</span>
+    </button>
+    <button class="tab" data-tab="me" type="button">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>
+      <span>我的</span>
+    </button>
+  </nav>
+</section>
+
+<!-- 详情 / 发送 弹层 -->
+<div id="sheetMask" class="sheet-mask" hidden>
+  <div id="sheet" class="sheet">
+    <div class="sheet-grab"></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- 圈重点编辑器 -->
+<div id="focusMask" class="focus-mask" hidden>
+  <div class="focus-card">
+    <div class="focus-top">
+      <b>圈出重点位置</b>
+      <button id="focusCancel" type="button">取消</button>
+    </div>
+    <p class="focus-tip">按住并拖动，框出你觉得有问题的位置。AI 会更重点看这里，但整张图其他地方也照样全部检查。</p>
+    <div id="focusStage" class="focus-stage">
+      <img id="focusImg" alt="照片" draggable="false">
+      <div id="focusRect" class="focus-rect" hidden><span>重点</span></div>
+    </div>
+    <div class="focus-btns">
+      <button id="focusClear" class="ghost" type="button">清除框</button>
+      <button id="focusOk" class="primary" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 图片放大查看 -->
+<div id="lightbox" class="lightbox" hidden>
+  <div class="lb-bar">
+    <button id="lbClose" type="button" aria-label="关闭">✕</button>
+    <span class="lb-hint">双指 / 滚轮 / 双击缩放，拖动查看</span>
+    <div class="lb-zoom">
+      <button id="lbOut" type="button" aria-label="缩小">−</button>
+      <b id="lbPct">100%</b>
+      <button id="lbIn" type="button" aria-label="放大">＋</button>
+    </div>
+  </div>
+  <div id="lbStage" class="lb-stage"><img id="lbImg" alt="原图" draggable="false"></div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="/app.js?v=39"></script>
+</body>
+</html>

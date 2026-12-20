@@ -1,0 +1,15 @@
+# 运行时配置与数据（含密钥 / 用户数据 / 上传文件，严禁入库）
+config.json
+data/
+uploads/
+*.log
+*.pid
+
+# 本地临时 / 编辑器
+node_modules/
+.DS_Store
+Thumbs.db
+*.bak
+*.bak-*
+*.tmp
+*.swp

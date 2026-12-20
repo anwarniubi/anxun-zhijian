@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>安全生产执法检查记录表</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:#e9efed;color:#111;font-family:"SimSun","Songti SC","STSong","Noto Serif CJK SC",serif;font-size:14px;line-height:1.7}
+  .toolbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#0f1f1a;color:#e8f5ef;padding:10px 14px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .toolbar .tip{font-size:12px;opacity:.85;flex:1;min-width:180px}
+  .toolbar button{border:none;border-radius:10px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
+  .toolbar .primary{background:linear-gradient(145deg,#00d68f,#00b578);color:#fff;box-shadow:0 6px 14px rgba(0,181,120,.35)}
+  .toolbar .ghost{background:#22352f;color:#e8f5ef}
+  .paper-wrap{width:210mm;min-height:297mm;margin:18px auto 40px;background:#fff;padding:16mm 15mm;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+  .doc-head{text-align:center;margin-bottom:12mm}
+  .doc-org{font-size:12px;letter-spacing:.32em;color:#555;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .doc-head h1{font-size:26px;letter-spacing:.1em;margin:6px 0 4px;font-weight:800}
+  .doc-no{font-size:12.5px;color:#333}
+  .doc-table{width:100%;border-collapse:collapse;margin-bottom:6mm;font-size:13.5px}
+  .doc-table th,.doc-table td{border:1px solid #333;padding:6px 8px;text-align:left;vertical-align:top}
+  .doc-table th{width:18%;background:#f3f3f1;font-weight:700;white-space:nowrap}
+  .doc-table td{width:32%}
+  .ed{display:inline-block;min-width:60px;min-height:1.4em;outline:none;border-bottom:1px dashed #bbb}
+  .ed:empty:before{content:attr(data-ph);color:#aaa}
+  .ed:focus{border-bottom:1px solid #0a8}
+  h2{font-size:15.5px;margin:6mm 0 2mm;font-weight:800;letter-spacing:.05em}
+  .p-desc{white-space:pre-wrap;text-align:justify;margin:0;text-indent:2em}
+  .ref-item{margin:0 0 2.5mm;padding-left:1em;text-indent:-1em}
+  .ref-item .rt{font-weight:700}
+  .ref-item .rc{color:#333;font-size:12.5px}
+  .ref-item p{margin:1mm 0 0;text-indent:0;white-space:pre-wrap;text-align:justify}
+  .doc-photos{display:grid;grid-template-columns:repeat(2,1fr);gap:4mm;margin-top:2mm}
+  .doc-photo{border:1px solid #999;padding:2mm;text-align:center;break-inside:avoid}
+  .doc-photo img{max-width:100%;max-height:62mm;display:block;margin:0 auto}
+  .doc-photo span{display:block;font-size:11.5px;color:#444;margin-top:1.2mm}
+  .doc-sign{margin-top:12mm;display:grid;gap:5mm;font-size:14px}
+  .sign-line{display:inline-block;width:46mm;border-bottom:1px solid #222;height:1.2em;vertical-align:-2px}
+  .sign-line.short{width:34mm}
+  .doc-foot-note{margin-top:8mm;font-size:11px;color:#777;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .doc-err{padding:40px 20px;text-align:center;color:#a33;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .doc-rectify{margin:0}
+  .ref-pen{margin:1.2mm 0 0;padding:1mm 2mm;border-left:3px solid #b3382c;background:#fbf1ef;font-size:12.5px;text-indent:0;white-space:pre-wrap;text-align:justify}
+  .doc-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:30;background:#0f1f1a;color:#e8f5ef;padding:10px 18px;border-radius:12px;font-size:13.5px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:88vw;text-align:center}
+  @media screen and (max-width:820px){
+    .paper-wrap{width:auto;min-height:0;margin:10px 8px 30px;padding:16px 12px 20px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+    .doc-head{margin-bottom:6mm}
+    .doc-head h1{font-size:19px;letter-spacing:.04em}
+    .doc-org{letter-spacing:.2em}
+    .doc-table th,.doc-table td{padding:5px 5px;font-size:12.5px}
+    .doc-table th{width:22%;white-space:normal}
+    .doc-table td{width:28%}
+    .doc-photos{grid-template-columns:1fr;gap:3mm}
+    .doc-photo img{max-height:none;width:100%}
+    .doc-sign{margin-top:8mm;gap:4mm;font-size:13px}
+    .sign-line{width:42%}
+    .sign-line.short{width:32%}
+    .toolbar .tip{flex-basis:100%;order:3}
+  }
+  .strong{font-weight:700}
+  .law-a{color:#173a7a;text-decoration:underline;text-underline-offset:3px}
+  .doc-note{margin:1.5mm 0 0;font-size:11.5px;color:#666}
+  .prob-ol{margin:1mm 0 0;padding-left:6mm}
+  .prob-ol li{margin:0 0 1mm;text-align:justify}
+  .ph-wrap{position:relative;display:inline-block;line-height:0;max-width:100%}
+  .dh-mk{position:absolute;border:2.5px solid #e23b2e;border-radius:5px;box-sizing:border-box}
+  .dh-mk span{position:absolute;top:-9px;left:-2px;background:#e23b2e;color:#fff;font-size:10px;font-weight:700;padding:0 4px;border-radius:4px;white-space:nowrap;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .sign-inline{display:inline-block;margin-left:6mm}
+  /* v39 一业一单对照检查表：固定列宽，条号列不折行 */
+  .doc-table.doc-cl th,.doc-table.doc-cl td{width:auto;padding:5px 6px}
+  .doc-table.doc-cl th:nth-child(1),.doc-table.doc-cl td:nth-child(1){width:10mm;text-align:center;white-space:nowrap}
+  .doc-table.doc-cl th:nth-child(3),.doc-table.doc-cl td:nth-child(3){width:20mm;white-space:nowrap}
+  .doc-table.doc-cl th:nth-child(4),.doc-table.doc-cl td:nth-child(4){width:27mm;white-space:nowrap}
+  .doc-table.doc-cl .law-a{white-space:nowrap}
+  @media screen and (max-width:820px){
+    .doc-table.doc-cl th,.doc-table.doc-cl td{width:auto;font-size:12px;padding:4px 5px}
+    .doc-table.doc-cl th:nth-child(1),.doc-table.doc-cl td:nth-child(1){width:8mm}
+    .doc-table.doc-cl th:nth-child(3),.doc-table.doc-cl td:nth-child(3){width:16mm}
+    .doc-table.doc-cl th:nth-child(4),.doc-table.doc-cl td:nth-child(4){width:22mm}
+  }
+  .doc-table th{width:20%}
+  .doc-table td{width:30%}
+  @media print{
+    @page{size:A4;margin:13mm 12mm}
+    body{background:#fff}
+    .no-print{display:none!important}
+    .doc-toast{display:none!important}
+    .paper-wrap{width:auto;min-height:0;margin:0;padding:0;box-shadow:none}
+    h2{break-after:avoid}
+    .doc-photo{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="toolbar no-print">
+  <button id="docPrint" class="primary" type="button">🖨 打印 / 另存为 PDF</button>
+  <button id="docShare" class="ghost" type="button">📤 分享文书到微信</button>
+  <button id="docCopy" class="ghost" type="button">📋 复制文字版</button>
+  <span class="tip">要发 PDF：点「打印 / 另存为 PDF」把「目标打印机」选成「另存为 PDF」，再到微信里发给对方；也可以点「分享文书到微信」把文书链接发过去，对方点开也能看、打印或存 PDF；点「复制文字版」可把整篇文书转成文字直接粘贴到微信。文书里带下划线的字可以直接点着改。</span>
+  <button id="docClose" class="ghost" type="button">关闭</button>
+</div>
+<div id="docToast" class="doc-toast" hidden></div>
+<div id="docWrap" class="paper-wrap"><div class="doc-err">正在生成文书…</div></div>
+<script src="/doc.js?v=39"></script>
+</body>
+</html>
