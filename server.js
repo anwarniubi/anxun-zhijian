@@ -302,7 +302,34 @@ const DOC_FIELD_LABELS = {
   inspectors: '检查人员', desc: '隐患描述', advice: '整改要求', problems: '问题点',
   orderOwner: '整改责任人（通知单）', orderDeadline: '整改期限（通知单）', orderMeasure: '整改措施（通知单）',
   orderFund: '整改资金（通知单）', orderEmergency: '应急预案（通知单）', orderAcceptor: '验收人（通知单）',
+  orderNo: '通知单编号', orderService: '送达情况',
 };
+/* ---- v43：整改通知单送达登记（已签收/拒签/留置送达）+ 通知单年度连续编号 ---- */
+const ORDER_SVC = { signed: '已签收', refused: '拒签', left: '留置送达' };
+function svcSnapshot(sv) {
+  if (!sv || !sv.state) return '';
+  const s = v => String(v == null ? '' : v).trim();
+  return [
+    ORDER_SVC[sv.state] || sv.state,
+    s(sv.receiver) ? '受送达人：' + s(sv.receiver) : '',
+    s(sv.witness) ? '见证人：' + s(sv.witness) : '',
+    s(sv.note) ? '说明：' + s(sv.note) : '',
+  ].filter(Boolean).join('｜');
+}
+function nextOrderNo(userId) {
+  const y = bjYmd().slice(0, 4);
+  if (!DB.orderSeq || typeof DB.orderSeq !== 'object') DB.orderSeq = {};
+  const k = userId + ':' + y;
+  let n = Number(DB.orderSeq[k]) || 0;
+  for (const h of DB.hazards) {   // 老记录里已有编号时取最大值兜底，保证不复用
+    if (!h || h.userId !== userId || !h.order || !h.order.no) continue;
+    const m = /^ZD-(\d{4})-(\d+)$/.exec(String(h.order.no));
+    if (m && m[1] === y) n = Math.max(n, Number(m[2]) || 0);
+  }
+  n += 1;
+  DB.orderSeq[k] = n;
+  return `ZD-${y}-${String(n).padStart(4, '0')}`;
+}
 function docFieldSnap(h) {
   const i = (h && h.inspection) || {};
   const o = (h && h.order) || {};
@@ -317,6 +344,7 @@ function docFieldSnap(h) {
     problems: (Array.isArray(h.problems) ? h.problems.map(p => (p && p.name) || '').filter(Boolean).join('；') : ''),
     orderOwner: s(o.owner), orderDeadline: s(o.deadline), orderMeasure: s(o.measure),
     orderFund: s(o.fund), orderEmergency: s(o.emergency), orderAcceptor: s(o.acceptor),
+    orderNo: s(o.no), orderService: svcSnapshot(o.service),
   };
 }
 function docFieldChanges(before, after) {
@@ -370,6 +398,7 @@ if (!Array.isArray(DB.shares)) DB.shares = [];
 if (!Array.isArray(DB.exportShares)) DB.exportShares = [];
 if (!Array.isArray(DB.linkShares)) DB.linkShares = [];
 if (!DB.sessions || typeof DB.sessions !== 'object') DB.sessions = {};
+if (!DB.orderSeq || typeof DB.orderSeq !== 'object') DB.orderSeq = {};
 let saveTimer = null;
 function save() {
   if (saveTimer) return;
@@ -1544,7 +1573,7 @@ async function handle(req, res) {
         ? DS_VISION
         : [AI_KEY ? AI_VISION : '', DS_KEY ? DS_VISION : ''].filter(Boolean).join(' + ') + '（双重识别）';
     return json(res, 200, {
-      ok: true, name: 'anxun-cloud', version: '42.0',
+      ok: true, name: 'anxun-cloud', version: '43.0',
       users: DB.users.length, hazards: DB.hazards.length,
       ai: Boolean(AI_KEY || DS_KEY), model: modelLabel || AI_VISION,
       visionMode: VISION_MODE, zhipuModel: AI_VISION, deepseekModel: DS_VISION,
@@ -2174,12 +2203,16 @@ async function handle(req, res) {
     if (!order.measure) return json(res, 400, { error: '请填写整改措施（定措施）' });
     const prev = h.order || {};
     const docBefore = docFieldSnap(h);
-    h.order = {
+    const orderNo = prev.no || nextOrderNo(h.userId);
+    const nextOrder = {
       ...order,
+      no: orderNo,
       issuedAt: prev.issuedAt || nowISO(),
       issuedBy: prev.issuedBy || (me.nickname || ''),
       updatedAt: nowISO(),
     };
+    if (prev.service) nextOrder.service = prev.service;
+    h.order = nextOrder;
     if (!h.rectifyOwner) h.rectifyOwner = order.owner;   // 台账责任人空着时顺手同步，避免两处不一致
     const docChg = docFieldChanges(docBefore, docFieldSnap(h));
     if (docChg.length) pushDocEdit(h, me, docChg);
@@ -2196,6 +2229,42 @@ async function handle(req, res) {
     h.updatedAt = nowISO();
     saveNow();
     return json(res, 200, { ok: true, hazard: pubHazard(h) });
+  }
+
+  /* ---- v43：整改通知单送达登记（已签收 / 拒签 / 留置送达，含受送达人 / 见证人 / 拒签理由或留置说明） ---- */
+  const mSvc = p.match(/^\/api\/hazards\/([\w]+)\/order\/service$/);
+  if (mSvc && (method === 'PUT' || method === 'DELETE')) {
+    const h = DB.hazards.find(x => x.id === mSvc[1]);
+    if (!h) return json(res, 404, { error: '记录不存在' });
+    if (h.userId !== me.id && me.role !== 'admin') return json(res, 403, { error: '只能登记自己记录的通知单送达情况' });
+    if (!h.order) return json(res, 404, { error: '这条记录还没下过整改通知单' });
+    const docBefore = docFieldSnap(h);
+    if (method === 'DELETE') {
+      if (!h.order.service) return json(res, 404, { error: '还没有送达登记' });
+      delete h.order.service;
+      const chg0 = docFieldChanges(docBefore, docFieldSnap(h));
+      if (chg0.length) pushDocEdit(h, me, chg0);
+      h.updatedAt = nowISO();
+      saveNow();
+      return json(res, 200, { ok: true, cleared: true, order: h.order, hazard: pubHazard(h) });
+    }
+    const b = await readBody(req);
+    const sv = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+    const state = sv(b.state, 10);
+    if (!ORDER_SVC[state]) return json(res, 400, { error: '送达结果只能是 已签收 / 拒签 / 留置送达' });
+    const receiver = sv(b.receiver, 30), witness = sv(b.witness, 30), note = sv(b.note, 200);
+    if (state === 'signed' && !receiver) return json(res, 400, { error: '已签收需填写受送达人（签收人姓名）' });
+    if (state === 'refused' && !note) return json(res, 400, { error: '拒签需填写拒签理由' });
+    if (state === 'left') {
+      if (!note) return json(res, 400, { error: '留置送达需填写情况说明' });
+      if (!witness) return json(res, 400, { error: '留置送达需填写见证人' });
+    }
+    h.order.service = { state, label: ORDER_SVC[state], receiver, witness, note, at: nowISO(), by: me.nickname || '' };
+    const chg = docFieldChanges(docBefore, docFieldSnap(h));
+    if (chg.length) pushDocEdit(h, me, chg);
+    h.updatedAt = nowISO();
+    saveNow();
+    return json(res, 200, { ok: true, order: h.order, hazard: pubHazard(h) });
   }
 
   /* ---- 生成隐患网页分享链接（不用登录，微信里点开就能看；权限：仅查看 / 可整改） ---- */

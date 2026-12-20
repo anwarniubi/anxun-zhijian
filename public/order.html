@@ -34,6 +34,17 @@
   .sign-by{font-style:normal;font-size:10.5px;color:#555;margin-left:2mm;vertical-align:middle}
   .sign-date{display:inline-block;margin-left:6mm}
   .doc-edits{margin-top:6mm;padding:3mm 4mm;border:1px dashed #9bb;border-radius:8px;background:#f7fbfa;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:12px;color:#334}
+  .od-banner{margin:0 0 5mm;padding:3mm 4mm;border-radius:8px;background:#fdecec;border:1px solid #e3a7a1;color:#8c1f18;font-weight:700;font-size:13.5px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .svc-box{margin-top:5mm;padding:3mm 4mm;border:1px dashed #9bb;border-radius:8px;background:#f7fbfa;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:12.5px;color:#234}
+  .svc-box .svc-title{font-weight:700;margin-bottom:2mm;color:#155a46}
+  .svc-box label{display:inline-flex;flex-direction:column;gap:1mm;margin:0 3mm 2mm 0;font-size:12px;color:#345}
+  .svc-box input,.svc-box select{border:1px solid #bcd;border-radius:6px;padding:4px 6px;font-size:12.5px;min-width:130px;background:#fff;color:#111}
+  .svc-box .svc-row{display:flex;flex-wrap:wrap;gap:0 4mm}
+  .svc-box .svc-btns{display:flex;gap:8px;margin-top:1mm}
+  .svc-box button{border:none;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
+  .svc-box .svc-save{background:#0a8;color:#fff}
+  .svc-box .svc-clear{background:#eef;color:#334;border:1px solid #ccd}
+  .svc-line b{color:#0c3b2e}
   .doc-edits .de-title{font-weight:700;margin-bottom:1.5mm;color:#155a46}
   .doc-edits ul{margin:0;padding-left:4.5mm}
   .doc-edits li{margin:0 0 1mm;line-height:1.55}
@@ -91,11 +102,11 @@
   <button id="ordSave" class="ghost" type="button" hidden>💾 保存修改</button>
   <button id="ordPrint" class="primary" type="button">🖨 打印 / 另存为 PDF</button>
   <button id="ordShare" class="ghost" type="button">📤 分享到微信</button>
-  <span class="tip">要发 PDF：点「打印 / 另存为 PDF」把「目标打印机」选成「另存为 PDF」，再到微信里发给对方；也可以点「分享到微信」把通知单链接发过去，对方点开也能看、打印或存 PDF。记录所属人（或管理员）可直接点通知单上带虚线的文字修改，改完点上方「💾 保存修改」写回这条记录（只读分享的人看不到修改痕迹）；打印前记得先保存。</span>
+  <span class="tip">要发 PDF：点「打印 / 另存为 PDF」把「目标打印机」选成「另存为 PDF」，再到微信里发给对方；也可以点「分享到微信」把通知单链接发过去，对方点开也能看、打印或存 PDF。记录所属人（或管理员）可直接点通知单上带虚线的文字修改，改完点上方「💾 保存修改」写回这条记录（只读分享的人看不到修改痕迹）；打印前记得先保存。下方「送达登记」可登记 已签收 / 拒签 / 留置送达，保存后写回记录并打印在通知单「送达情况」一栏。</span>
   <button id="ordClose" class="ghost" type="button">关闭</button>
 </div>
 <div id="ordToast" class="doc-toast" hidden></div>
 <div id="ordWrap" class="paper-wrap"><div class="doc-err">正在生成整改通知单…</div></div>
-<script src="/order.js?v=42"></script>
+<script src="/order.js?v=43"></script>
 </body>
 </html>

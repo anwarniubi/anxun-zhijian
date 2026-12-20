@@ -117,10 +117,12 @@
   const orderDueInfo = h => (h && h.status === 'done' ? null : orderDeadlineInfo(h && h.order && h.order.deadline));
   const orderBadge = h => {
     const d = orderDueInfo(h);
-    if (!d) return '<span class="rec-order">📋 通知单</span>';
-    if (d.state === 'overdue') return `<span class="rec-order od">📋 通知单 · 已逾期 ${d.days} 天</span>`;
-    if (d.state === 'today') return '<span class="rec-order soon">📋 通知单 · 今天到期</span>';
-    return `<span class="rec-order">📋 通知单 · 还剩 ${d.days} 天</span>`;
+    const sv = (h && h.order && h.order.service && h.order.service.state) || '';
+    const svTxt = sv === 'signed' ? ' · 已签收' : sv === 'refused' ? ' · 拒签' : sv === 'left' ? ' · 留置送达' : '';   // v43：送达结果
+    if (!d) return `<span class="rec-order">📋 通知单${svTxt}</span>`;
+    if (d.state === 'overdue') return `<span class="rec-order od">📋 通知单 · 已逾期 ${d.days} 天${svTxt}</span>`;
+    if (d.state === 'today') return `<span class="rec-order soon">📋 通知单 · 今天到期${svTxt}</span>`;
+    return `<span class="rec-order">📋 通知单 · 还剩 ${d.days} 天${svTxt}</span>`;
   };
   const isOverdue = h => { const d = dueInfo(h); const od = orderDueInfo(h); return Boolean((d && d.overdue) || (od && od.state === 'overdue')); };
   const orderOdBadge = h => { const d = orderDueInfo(h); return d && d.state === 'overdue' ? `<i class="pill lv3">通知单逾期 ${d.days} 天</i>` : ''; };
@@ -2136,9 +2138,18 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
       const od = orderDeadlineInfo(o.deadline);
       if (od) dueTxt = od.state === 'overdue' ? `（已逾期 ${od.days} 天）` : od.state === 'today' ? '（今天到期）' : `（还剩 ${od.days} 天）`;
       const issuedTxt = (o.issuedBy ? esc(o.issuedBy) + ' · ' : '') + (o.issuedAt ? fmt(o.issuedAt) : '—');
+      // v43：通知单编号 pill + 送达状态 pill + 送达情况行
+      const sv = (o.service && o.service.state) ? o.service : null;
+      const svLabel = { signed: '已签收', refused: '拒签', left: '留置送达' };
+      const ordPill = sv
+        ? (sv.state === 'refused' ? '<i class="pill lv3">已拒签</i>' : sv.state === 'left' ? '<i class="pill lv3">留置送达</i>' : '<i class="pill done">已签收</i>')
+        : '<i class="pill lv2">已下发</i>';
+      const svcRow = sv
+        ? `${esc(sv.label || svLabel[sv.state] || sv.state)}${sv.receiver ? ' · 受送达人：' + esc(sv.receiver) : ''}${sv.at ? ' · ' + fmt(sv.at) : ''}${sv.by ? ' · 送达人：' + esc(sv.by) : ''}${sv.witness ? ' · 见证人：' + esc(sv.witness) : ''}${sv.note ? ' · 说明：' + esc(sv.note) : ''}`
+        : '未登记';
       orderHtml = `
         <div class="order-box">
-          <div class="rb-head"><b>📋 五定整改通知单</b><i class="pill lv2">已下发</i></div>
+          <div class="rb-head"><b>📋 五定整改通知单</b>${o.no ? `<i class="pill lv2">${esc(o.no)}</i>` : ''}${ordPill}</div>
           <div class="orow"><span>定责任人</span><b>${esc(o.owner || '—')}</b></div>
           <div class="orow"><span>整改期限</span><b>${esc(o.deadline || '—')}${esc(dueTxt)}</b></div>
           <div class="orow"><span>整改措施</span><b>${esc(o.measure || '—')}</b></div>
@@ -2146,6 +2157,7 @@ const wsRoleText = () => ((state.me && state.me.role === 'admin') ? '创始人 �
           <div class="orow"><span>应急预案</span><b>${esc(o.emergency || '—')}</b></div>
           <div class="orow"><span>验收人</span><b>${esc(o.acceptor || '—')}</b></div>
           <div class="orow"><span>下发人/时间</span><b>${issuedTxt}</b></div>
+          <div class="orow"><span>送达情况</span><b>${svcRow}</b></div>
           <button class="primary full" id="dOrderOpen" type="button">打开 / 打印整改通知单 ›</button>
         </div>`;
     }

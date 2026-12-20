@@ -1,4 +1,4 @@
-/* 安巡智检 v42 · 五定整改通知单页：服务端数据 → A4 可打印整改通知单（定责任人/定期限/定措施/定资金/定预案/定验收人） */
+/* 安巡智检 v43 · 五定整改通知单页：服务端数据 → A4 可打印整改通知单（定责任人/定期限/定措施/定资金/定预案/定验收人） */
 (() => {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -75,12 +75,38 @@
       ? (h.violation.verdict === 'confirmed' ? '已确认违规（人工确认）' : h.violation.verdict === 'cleared' ? '已排除（人工确认不构成违规）' : '待人工确认')
       : '—';
     const statusTxt = h.status === 'done' ? '已销号' : h.status === 'reviewing' ? '待审核' : '待整改';
+    // v43：超期红色横幅 + 送达情况 + 送达登记小表单
+    const odBanner = (di && di.overdue && h.status !== 'done')
+      ? `<div class="od-banner no-print">⚠ 本通知单已超过整改期限 <b>${di.days}</b> 天（整改期限 ${esc(o.deadline)}），请及时督促整改；逾期未整改的将按规定上报并依法处理。</div>`
+      : '';
+    const svc = (o.service && o.service.state) ? o.service : null;
+    const svcLabel = { signed: '已签收', refused: '拒签', left: '留置送达' };
+    const svcLine = svc
+      ? `<b>${esc(svc.label || svcLabel[svc.state] || svc.state)}</b>　受送达人：${esc(svc.receiver || '—')}　送达时间：${esc(dateTimeStr(svc.at))}　送达人：${esc(svc.by || '—')}${svc.witness ? '　见证人：' + esc(svc.witness) : ''}${svc.note ? '　说明：' + esc(svc.note) : ''}`
+      : '<span class="sign-line"></span>　（尚未登记送达）';
+    const svcBox = canEdit ? `
+      <div class="svc-box no-print">
+        <div class="svc-title">📬 送达登记（所属人 / 管理员可填；保存后写回记录，并打印在通知单「送达情况」一栏）</div>
+        <div class="svc-row">
+          <label>送达结果<select id="svcState">
+            <option value="">未登记</option>
+            <option value="signed"${svc && svc.state === 'signed' ? ' selected' : ''}>已签收</option>
+            <option value="refused"${svc && svc.state === 'refused' ? ' selected' : ''}>拒签</option>
+            <option value="left"${svc && svc.state === 'left' ? ' selected' : ''}>留置送达</option>
+          </select></label>
+          <label>受送达人<input id="svcReceiver" maxlength="30" placeholder="签收人姓名" value="${esc(svc ? svc.receiver || '' : '')}"></label>
+          <label>见证人<input id="svcWitness" maxlength="30" placeholder="留置送达时必填" value="${esc(svc ? svc.witness || '' : '')}"></label>
+        </div>
+        <label style="display:flex">拒签理由 / 留置送达说明<input id="svcNote" maxlength="200" placeholder="如：负责人拒收并离场" value="${esc(svc ? svc.note || '' : '')}"></label>
+        <div class="svc-btns"><button type="button" class="svc-save" id="svcSave">保存送达登记</button>${svc ? '<button type="button" class="svc-clear" id="svcClear">清除送达登记</button>' : ''}</div>
+      </div>` : '';
 
     $('#ordWrap').innerHTML = `
+      ${odBanner}
       <div class="doc-head">
         <div class="doc-org">安巡智检 · 隐患排查</div>
         <h1>安全隐患整改通知单</h1>
-        <div class="doc-no">通知单编号：${esc(h.code || '—')}-ZD　·　原记录编号：${esc(h.code || '—')}　·　生成时间：${esc(dateTimeStr(o.issuedAt || new Date().toISOString()))}</div>
+        <div class="doc-no">通知单编号：${esc(o.no || ((h.code || '—') + '-ZD'))}　·　原记录编号：${esc(h.code || '—')}　·　生成时间：${esc(dateTimeStr(o.issuedAt || new Date().toISOString()))}</div>
       </div>
 
       <table class="doc-table">
@@ -169,9 +195,11 @@
           return `
         <div>检查人（签发）：${sig('insp', '检查人')}</div>
         <div>被检查单位负责人（签收）：${sig('legal', '单位负责人')}</div>
-        <div>验收人：${acceptHtml}</div>`;
+        <div>验收人：${acceptHtml}</div>
+        <div class="svc-line">送达情况：${svcLine}</div>`;
         })()}
       </div>
+      ${svcBox}
       <div class="doc-foot-note">本通知单由「安巡智检」根据现场排查记录生成，引用条文以官方原文为准。</div>
       ${(() => {
         const eds = Array.isArray(h.docEdits) ? h.docEdits : [];
@@ -179,6 +207,10 @@
         const items = eds.slice(-10).reverse().map(e => `<li><b>${esc(dateTimeStr(e.at))}</b>　${esc(e.by || '—')}${Array.isArray(e.changes) && e.changes.length ? '：修改了 ' + e.changes.map(c => esc(c.label || c.field)).join('、') : ''}</li>`).join('');
         return `<div class="doc-edits no-print"><div class="de-title">📝 修改记录（共 ${eds.length} 次，仅屏幕显示，打印不带）</div><ul>${items}</ul></div>`;
       })()}`;
+    const svb = $('#svcSave');
+    if (svb) svb.onclick = () => saveService();
+    const svcClearBtn = $('#svcClear');
+    if (svcClearBtn) svcClearBtn.onclick = () => clearService();
   }
 
   async function load() {
@@ -277,6 +309,50 @@
       inp.remove();
     }
   };
+  /* —— v43：送达登记（已签收 / 拒签 / 留置送达）写回这条记录 —— */
+  async function saveService() {
+    if (!canEdit || saving || !lastHazard || !lastHazard.order) return;
+    const val = id => { const el = document.querySelector(id); return el ? String(el.value || '').trim() : ''; };
+    const state = val('#svcState');
+    if (!state) { toast('请选择送达结果（已签收 / 拒签 / 留置送达）'); return; }
+    const body = { state, receiver: val('#svcReceiver'), witness: val('#svcWitness'), note: val('#svcNote') };
+    const btn = $('#svcSave');
+    saving = true;
+    if (btn) { btn.disabled = true; btn.textContent = '正在保存…'; }
+    try {
+      const r = await fetch(`/api/hazards/${encodeURIComponent(hid)}/order/service?t=${encodeURIComponent(token)}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((d && d.error) || '保存失败');
+      toast('送达登记已保存，已写回这条记录');
+      await load();
+    } catch (e) {
+      toast('保存失败：' + ((e && e.message) || '请稍后重试'));
+    } finally {
+      saving = false;
+      if (btn) { btn.disabled = false; btn.textContent = '保存送达登记'; }
+    }
+  }
+  async function clearService() {
+    if (!canEdit || saving || !lastHazard || !lastHazard.order) return;
+    if (!confirm('清除这条通知单的送达登记？')) return;
+    const btn = $('#svcClear');
+    saving = true;
+    if (btn) btn.disabled = true;
+    try {
+      const r = await fetch(`/api/hazards/${encodeURIComponent(hid)}/order/service?t=${encodeURIComponent(token)}`, { method: 'DELETE' });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((d && d.error) || '清除失败');
+      toast('送达登记已清除');
+      await load();
+    } catch (e) {
+      toast('清除失败：' + ((e && e.message) || '请稍后重试'));
+    } finally {
+      saving = false;
+      if (btn) btn.disabled = false;
+    }
+  }
   load();
   if (new URLSearchParams(location.search).get('print') === '1') setTimeout(() => { try { window.print(); } catch { /* 忽略 */ } }, 900);
 })();
